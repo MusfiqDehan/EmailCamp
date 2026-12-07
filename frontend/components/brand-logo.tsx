@@ -30,11 +30,8 @@ export function BrandLogo({
         <span
           className={cn('flex flex-col justify-center leading-none', wordmarkClassName)}
         >
-          <span className="font-brand text-[1em] font-extrabold tracking-tight">
+          <span className="text-[1.05em] font-bold tracking-tight">
             EmailCampaign
-          </span>
-          <span className="font-brand-by mt-[0.28em] text-[0.52em] font-normal italic leading-none tracking-wide text-current/65">
-            by MusfiqDehan
           </span>
         </span>
       )}
