@@ -357,7 +357,7 @@ export default function CampaignDetailPage() {
 
   if (error) {
     return (
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="space-y-6">
         <PageHeader
           title="Campaign"
           backHref="/dashboard/campaigns"
@@ -370,7 +370,7 @@ export default function CampaignDetailPage() {
 
   if (!campaign) {
     return (
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="space-y-6">
         <PageHeader
           title="Campaign not found"
           backHref="/dashboard/campaigns"
@@ -387,7 +387,7 @@ export default function CampaignDetailPage() {
   const statusLabel = CAMPAIGN_STATES[campaign.status]?.label || campaign.status;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pb-16">
+    <div className="space-y-6 pb-16">
       <PageHeader
         title={campaign.name}
         description={campaign.description || 'No description provided'}

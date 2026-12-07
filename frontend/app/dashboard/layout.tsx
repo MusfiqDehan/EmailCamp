@@ -51,7 +51,7 @@ export default function DashboardLayout({
           tabIndex={-1}
           className="flex-1 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-8"
         >
-          <div className="mx-auto w-full max-w-6xl min-w-0 p-4 sm:p-6 lg:p-8">
+          <div className="w-full min-w-0 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7 xl:px-10">
             {children}
           </div>
         </main>

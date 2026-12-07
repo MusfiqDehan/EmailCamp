@@ -180,7 +180,7 @@ export default function EditProviderPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <PageHeader
         title="Edit email provider"
         description="Update your email provider configuration."

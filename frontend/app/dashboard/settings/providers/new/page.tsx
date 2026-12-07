@@ -146,7 +146,7 @@ export default function NewProviderPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <PageHeader
         title="Add email provider"
         description="Configure a new email sending service."

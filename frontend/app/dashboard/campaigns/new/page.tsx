@@ -230,7 +230,7 @@ export default function NewCampaignPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-28">
+    <div className="max-w-5xl space-y-6 pb-28">
       <PageHeader
         title="Create a campaign"
         description="Follow the steps below to prepare your email campaign."

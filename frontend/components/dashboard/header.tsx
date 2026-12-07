@@ -57,7 +57,7 @@ export function Header() {
   const initials = `${user?.first_name?.[0] ?? ''}${user?.last_name?.[0] ?? ''}`.trim() || 'U';
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4 sm:px-6 lg:px-8 xl:px-10">
       {/* Left: brand on mobile/tablet; org name on desktop */}
       <div className="flex min-w-0 items-center gap-3">
         <Link

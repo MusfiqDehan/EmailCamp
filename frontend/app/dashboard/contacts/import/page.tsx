@@ -162,7 +162,7 @@ export default function ImportContactsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="max-w-4xl space-y-6">
       <PageHeader
         title="Import contacts"
         description="Upload a CSV or Excel file to add contacts in bulk."

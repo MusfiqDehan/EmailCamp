@@ -91,7 +91,7 @@ export default function NotificationsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="max-w-5xl space-y-6">
       <PageHeader
         title="Notifications"
         description="Stay updated with your campaign activity and alerts."

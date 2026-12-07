@@ -136,7 +136,7 @@ export default function AdminDashboardPage() {
         />
       ) : (
         <>
-          <section aria-label="Platform summary" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <section aria-label="Platform summary" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {statCards.map((stat) => {
               const Icon = stat.icon;
               return (
@@ -167,7 +167,7 @@ export default function AdminDashboardPage() {
             >
               Administration areas
             </h2>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {QUICK_LINKS.map((item) => {
                 const Icon = item.icon;
                 return (

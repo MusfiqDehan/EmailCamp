@@ -56,7 +56,7 @@ export default function NewContactListPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <PageHeader
         title="New contact list"
         description="Create a new list to organise your contacts."

@@ -217,7 +217,7 @@ export default function EditTemplatePage() {
 
   if (error) {
     return (
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div className="max-w-6xl space-y-6">
         <PageHeader
           title="Edit template"
           backHref="/dashboard/templates"
@@ -229,7 +229,7 @@ export default function EditTemplatePage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="max-w-6xl space-y-6">
       <PageHeader
         title="Edit template"
         description="Update your email template."

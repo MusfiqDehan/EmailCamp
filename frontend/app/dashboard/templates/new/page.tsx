@@ -154,7 +154,7 @@ export default function NewTemplatePage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="max-w-6xl space-y-6">
       <PageHeader
         title="Create template"
         description="Design your email content."

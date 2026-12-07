@@ -144,7 +144,7 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="max-w-5xl space-y-6">
       <PageHeader
         title="Profile and settings"
         description="Manage your account details, display text size, and organization profile."
