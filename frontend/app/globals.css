@@ -197,16 +197,6 @@ button:disabled {
   );
 }
 
-/* Temporary Phase-1 shims (removed in Phase 6 once zero references remain) */
-.gradient-bg {
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
-}
-
-.gradient-text {
-  color: hsl(var(--primary));
-}
-
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 8px;

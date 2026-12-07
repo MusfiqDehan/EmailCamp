@@ -4,11 +4,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  ArrowRight,
   BookOpen,
   CreditCard,
-  Sparkles,
-  Target,
+  ListChecks,
   UserRound,
   Workflow,
 } from 'lucide-react';
@@ -16,15 +14,15 @@ import { BrandLogo } from '@/components/brand-logo';
 import { Button } from '@/components/ui/button';
 import { BottomNavBar, BottomNavItem } from '@/components/ui/bottom-nav';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
+import { TextSizeControl } from '@/components/ui/text-size-control';
 import { SkipLink } from '@/components/skip-link';
 import { cn } from '@/config/utils';
 
 const marketingLinks = [
-  { href: '/#features', hash: '#features', label: 'Features', icon: Sparkles },
   { href: '/#how-it-works', hash: '#how-it-works', label: 'How it works', icon: Workflow },
-  { href: '/#growth', hash: '#growth', label: 'Solutions', icon: Target },
+  { href: '/#features', hash: '#features', label: 'Features', icon: ListChecks },
   { href: '/#pricing', hash: '#pricing', label: 'Pricing', icon: CreditCard },
-  { href: '/docs', hash: null, label: 'Docs', icon: BookOpen },
+  { href: '/docs', hash: null, label: 'Help', icon: BookOpen },
 ] as const;
 
 type SiteNavProps = {
@@ -55,49 +53,60 @@ export function SiteNav({ variant = 'home' }: SiteNavProps) {
   return (
     <>
       <SkipLink />
-      <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
-        <div className="container mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-40 w-full border-b border-border bg-card">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <Link href="/" className="transition-transform hover:scale-105">
-              <BrandLogo size={36} wordmarkClassName="sr-only sm:not-sr-only sm:flex text-xl" priority />
+            <Link
+              href="/"
+              className="inline-flex items-center rounded-md py-1 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+              aria-label="EmailCampaign Home"
+            >
+              <BrandLogo size={32} showWordmark={false} className="sm:hidden" priority />
+              <BrandLogo
+                size={34}
+                wordmarkClassName="text-lg"
+                className="hidden sm:inline-flex"
+                priority
+              />
             </Link>
             {variant === 'docs' && (
-              <span className="hidden rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary sm:inline-block">
-                Docs
+              <span className="hidden rounded-md border border-border bg-muted px-2.5 py-0.5 text-sm font-semibold text-foreground sm:inline-block">
+                Help and guides
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2 sm:gap-4">
-            <nav aria-label="Primary" className="mr-2 hidden items-center gap-6 text-sm font-medium text-muted-foreground lg:flex">
-              {marketingLinks.map((link) => {
-                const active = isLinkActive(link.href, link.hash);
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    className={cn(
-                      'transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm',
-                      active && 'text-foreground'
-                    )}
-                    aria-current={active ? 'page' : undefined}
-                  >
-                    {link.label}
-                  </Link>
-                );
-              })}
-            </nav>
-            <ThemeToggle />
-            <Link href="/login" className="hidden lg:inline-flex">
-              <Button variant="ghost" className="font-semibold text-foreground/80 hover:text-foreground">
-                Log in
-              </Button>
-            </Link>
-            <Link href="/signup">
-              <Button className="rounded-full bg-purple-600 h-9 border-0 px-4 text-white shadow-lg shadow-purple-500/25 transition-all hover:bg-purple-700 hover:shadow-xl hover:shadow-purple-500/30 hover:scale-105 sm:h-10 sm:px-5">
-                Sign up
-                <ArrowRight className="ml-1.5 hidden h-4 w-4 sm:inline" aria-hidden="true" />
-              </Button>
-            </Link>
+
+          <nav
+            aria-label="Primary"
+            className="hidden items-center gap-6 lg:flex"
+          >
+            {marketingLinks.map((link) => {
+              const active = isLinkActive(link.href, link.hash);
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={cn(
+                    'rounded-md px-2 py-2 text-base font-medium transition-colors hover:text-foreground',
+                    active ? 'font-semibold text-primary' : 'text-muted-foreground'
+                  )}
+                  aria-current={active ? 'page' : undefined}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <TextSizeControl className="px-2 sm:px-3" />
+            <ThemeToggle className="px-2 sm:px-3" />
+            <Button asChild variant="ghost" className="hidden lg:inline-flex">
+              <Link href="/login">Sign in</Link>
+            </Button>
+            <Button asChild size="default" className="px-4 sm:px-5">
+              <Link href="/signup">Start free</Link>
+            </Button>
           </div>
         </div>
       </header>
@@ -112,7 +121,7 @@ export function SiteNav({ variant = 'home' }: SiteNavProps) {
             active={isLinkActive(link.href, link.hash)}
           />
         ))}
-        <BottomNavItem href="/login" icon={UserRound} label="Log in" />
+        <BottomNavItem href="/login" icon={UserRound} label="Sign in" />
       </BottomNavBar>
     </>
   );

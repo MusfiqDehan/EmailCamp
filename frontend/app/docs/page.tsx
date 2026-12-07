@@ -67,40 +67,36 @@ export default function DocsPage() {
       <SiteNav variant="docs" />
 
       {/* Hero */}
-      <section className="relative isolate overflow-hidden border-b border-border py-14 sm:py-20">
-        <div className="absolute inset-0 -z-10">
-          <div className="absolute left-1/2 top-0 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-[120px]" />
-        </div>
-        <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
-            <BookOpen className="h-3.5 w-3.5 text-primary" />
-            Product documentation
-          </div>
-          <h1 className="mt-4 max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-            Everything you need to <span className="gradient-text">onboard and launch</span>
+      <section className="border-b border-border bg-card py-12 sm:py-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <p className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
+            <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Help and guides</span>
+          </p>
+          <h1 className="mt-3 max-w-3xl text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+            Everything you need to get started and send
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            A complete, self-service guide for organizations. Sign up, connect a sending provider,
-            verify your own domain, build your audience, and launch tracked campaigns — no support
-            ticket required.
+            A plain-language guide for organizations. Sign up, connect an email provider, verify
+            your own domain, add contacts, and send tracked campaigns.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link href="#quick-start">
-              <Button className="gradient-bg border-0 text-white shadow-lg shadow-primary/25">
-                <Rocket className="mr-2 h-4 w-4" />
-                Start the quick start
-              </Button>
-            </Link>
-            <Link href="#domains">
-              <Button variant="outline">Set up a custom domain</Button>
-            </Link>
+            <Button asChild size="lg">
+              <Link href="#quick-start">
+                <Rocket className="h-4 w-4" aria-hidden="true" />
+                <span>Start the quick start</span>
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="lg">
+              <Link href="#domains">Set up a sending domain</Link>
+            </Button>
           </div>
         </div>
       </section>
 
       {/* Body */}
-      <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
-        <div className="container mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:flex lg:gap-12 lg:px-8 lg:py-16">
+      <main id="main-content" tabIndex={-1} className="flex-1">
+        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:flex lg:gap-12 lg:px-8 lg:py-16">
           <DocsSidebar />
 
           <div className="min-w-0 flex-1">
@@ -1108,22 +1104,24 @@ export default function DocsPage() {
                   </Bullet>
                 </Bullets>
 
-                <div className="rounded-2xl border border-border bg-gradient-to-br from-primary/10 to-purple-500/10 p-6 sm:p-8">
-                  <h3 className="text-xl font-bold tracking-tight">Ready to send your first campaign?</h3>
-                  <p className="mt-2 text-sm text-muted-foreground">
+                <div className="rounded-lg border border-border bg-card p-6 sm:p-8">
+                  <h3 className="text-xl font-bold tracking-tight text-foreground">
+                    Ready to send your first campaign?
+                  </h3>
+                  <p className="mt-2 text-base text-muted-foreground">
                     Create your organization and work through the quick start — most teams are
                     sending within an afternoon.
                   </p>
                   <div className="mt-5 flex flex-wrap gap-3">
-                    <Link href="/signup">
-                      <Button className="gradient-bg border-0 text-white shadow-lg shadow-primary/25">
-                        Create your organization
-                        <ArrowRight className="ml-2 h-4 w-4" />
-                      </Button>
-                    </Link>
-                    <Link href="#quick-start">
-                      <Button variant="outline">Back to quick start</Button>
-                    </Link>
+                    <Button asChild size="lg">
+                      <Link href="/signup">
+                        <span>Create your organization</span>
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline" size="lg">
+                      <Link href="#quick-start">Back to quick start</Link>
+                    </Button>
                   </div>
                 </div>
               </Section>
@@ -1133,13 +1131,13 @@ export default function DocsPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-border bg-muted/20">
-        <div className="container mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6 lg:px-8">
-          <Link href="/" className="transition-transform hover:scale-105">
+      <footer className="border-t border-border bg-card">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6 lg:px-8">
+          <Link href="/" className="inline-flex items-center">
             <BrandLogo size={32} wordmarkClassName="text-lg" />
           </Link>
           <p className="text-sm text-muted-foreground">
-            © {new Date().getFullYear()} EmailCampaign Inc. All rights reserved.
+            © {new Date().getFullYear()} EmailCampaign. All rights reserved.
           </p>
           <ThemeToggle />
         </div>
@@ -1151,7 +1149,7 @@ export default function DocsPage() {
 /** Inline link styled consistently across the docs body. */
 function DocLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="font-medium text-primary underline-offset-4 hover:underline">
+    <Link href={href} className="font-semibold text-primary underline underline-offset-4 hover:text-primary/80">
       {children}
     </Link>
   );

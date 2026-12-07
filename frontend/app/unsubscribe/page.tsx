@@ -5,9 +5,13 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { BrandLogo } from '@/components/brand-logo';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { CheckCircle2, Loader2, MailX, ShieldCheck, AlertCircle } from 'lucide-react';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
+import { TextSizeControl } from '@/components/ui/text-size-control';
+import { CheckCircle2, Loader2, ShieldCheck, AlertCircle } from 'lucide-react';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8001/api/v1';
 
@@ -41,19 +45,26 @@ function UnsubscribeContent() {
   const load = useCallback(async () => {
     if (!token) {
       setState('error');
-      setErrorMessage('This unsubscribe link is missing a token. Please use the link from your email.');
+      setErrorMessage(
+        'This unsubscribe link is missing its code. Open the full unsubscribe link from your email.'
+      );
       return;
     }
     setState('loading');
     try {
-      const res = await fetch(`${API_BASE}/campaigns/unsubscribe/?token=${encodeURIComponent(token)}`, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-      });
+      const res = await fetch(
+        `${API_BASE}/campaigns/unsubscribe/?token=${encodeURIComponent(token)}`,
+        {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+        }
+      );
       const data = await res.json();
       if (!res.ok) {
         setState('error');
-        setErrorMessage(data.error || data.message || 'This unsubscribe link is invalid or has expired.');
+        setErrorMessage(
+          data.error || data.message || 'This unsubscribe link is invalid or has expired.'
+        );
         return;
       }
       setInfo(data);
@@ -64,12 +75,14 @@ function UnsubscribeContent() {
       }
     } catch {
       setState('error');
-      setErrorMessage('We could not reach the unsubscribe service. Please try again shortly.');
+      setErrorMessage(
+        'We could not reach the unsubscribe service. Wait a moment and refresh this page.'
+      );
     }
   }, [token]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const handleConfirm = async () => {
@@ -83,7 +96,9 @@ function UnsubscribeContent() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMessage(data.error || data.message || 'Unsubscribe failed. Please try again.');
+        setErrorMessage(
+          data.error || data.message || 'Could not update your preference. Try again.'
+        );
         setState('error');
         return;
       }
@@ -95,7 +110,7 @@ function UnsubscribeContent() {
       }));
       setState(data.already_unsubscribed ? 'already' : 'done');
     } catch {
-      setErrorMessage('Something went wrong while unsubscribing. Please try again.');
+      setErrorMessage('Could not reach the server to save your choice. Try again.');
       setState('error');
     } finally {
       setSubmitting(false);
@@ -103,74 +118,43 @@ function UnsubscribeContent() {
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-background text-foreground">
-      {/* Brand-consistent atmospheric background */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(1200px 600px at 10% -10%, hsl(var(--primary) / 0.16), transparent 55%),' +
-            'radial-gradient(900px 500px at 90% 0%, hsl(var(--primary) / 0.1), transparent 50%)',
-        }}
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.3]"
-        style={{
-          backgroundImage:
-            'linear-gradient(hsl(var(--border) / 0.4) 1px, transparent 1px), linear-gradient(90deg, hsl(var(--border) / 0.4) 1px, transparent 1px)',
-          backgroundSize: '48px 48px',
-          maskImage: 'radial-gradient(ellipse at center, black 30%, transparent 75%)',
-        }}
-      />
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <header className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-6">
+        <BrandLogo size={32} wordmarkClassName="text-lg" />
+        <div className="flex items-center gap-2">
+          <TextSizeControl />
+          <ThemeToggle />
+        </div>
+      </header>
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-lg flex-col px-4 py-10 sm:py-16">
-        <header className="mb-10 flex items-center justify-between animate-[fadeIn_0.6s_ease-out]">
-          <BrandLogo size={32} wordmarkClassName="text-base text-foreground" />
-          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            Email preferences
-          </span>
-        </header>
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-4 py-10">
+        <Card className="overflow-hidden">
+          <div className="airmail-stripe w-full" aria-hidden="true" />
+          <CardContent className="p-6 sm:p-8">
+            {state === 'loading' && <LoadingState label="Checking your email preference…" />}
 
-        <main className="flex flex-1 flex-col justify-center">
-          <div
-            className="rounded-2xl border border-border/60 bg-card/85 p-8 shadow-2xl backdrop-blur-md animate-[riseIn_0.7s_ease-out]"
-          >
-            {state === 'loading' && (
-              <div className="flex flex-col items-center gap-4 py-10 text-muted-foreground">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="text-sm">Checking your subscription…</p>
-              </div>
-            )}
-
-            {(state === 'confirm') && info && (
+            {state === 'confirm' && info && (
               <div className="space-y-6">
-                <div className="space-y-3">
-                  <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <MailX className="h-6 w-6" />
-                  </div>
-                  <p className="text-sm font-medium text-muted-foreground">{greeting}</p>
-                  <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-                    {info.organization_name || 'EmailCampaign'}
+                <div className="space-y-2">
+                  <p className="text-base text-muted-foreground">{greeting}</p>
+                  <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                    Unsubscribe from {info.organization_name || 'EmailCampaign'}
                   </h1>
                   <p className="text-base leading-relaxed text-muted-foreground">
-                    Unsubscribe <span className="font-medium text-foreground">{info.email}</span> from
-                    future marketing emails. You can resubscribe anytime by contacting the sender.
+                    You are about to remove{' '}
+                    <span className="break-all font-semibold text-foreground">{info.email}</span>{' '}
+                    from future campaign emails.
                   </p>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="reason" className="text-foreground">
-                    Reason (optional)
-                  </Label>
+                  <Label htmlFor="reason">Reason for leaving (optional)</Label>
                   <Textarea
                     id="reason"
                     rows={3}
-                    placeholder="Too many emails, content not relevant, …"
+                    placeholder="Too many emails, no longer relevant, etc."
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
-                    className="resize-none bg-background"
                   />
                 </div>
 
@@ -178,84 +162,84 @@ function UnsubscribeContent() {
                   <Button
                     onClick={handleConfirm}
                     disabled={submitting}
-                    className="flex-1 gradient-bg border-0 text-white"
+                    size="lg"
+                    className="flex-1"
                   >
                     {submitting ? (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Working…
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        <span>Updating…</span>
                       </>
                     ) : (
-                      'Confirm unsubscribe'
+                      <span>Confirm unsubscribe</span>
                     )}
                   </Button>
-                  <Button asChild variant="outline" className="flex-1">
+                  <Button asChild variant="outline" size="lg" className="flex-1">
                     <Link href="/">Keep me subscribed</Link>
                   </Button>
                 </div>
 
-                <p className="flex items-start gap-2 text-xs text-muted-foreground">
-                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  We will stop sending campaign emails to this address. Transactional messages (like
-                  password resets) may still be delivered when required.
+                <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    We will stop sending campaign emails to this address. Essential account messages
+                    (such as password resets) may still be delivered when needed.
+                  </span>
                 </p>
               </div>
             )}
 
             {(state === 'done' || state === 'already') && info && (
-              <div className="space-y-5 text-center animate-[fadeIn_0.5s_ease-out]">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="h-7 w-7" />
+              <div className="space-y-5">
+                <div className="flex items-start gap-3 rounded-lg border border-success/30 bg-success/10 p-4">
+                  <CheckCircle2
+                    className="mt-0.5 h-6 w-6 shrink-0 text-success"
+                    aria-hidden="true"
+                  />
+                  <div className="space-y-1">
+                    <h1 className="text-xl font-bold text-foreground">
+                      {state === 'already' ? 'Already unsubscribed' : 'You are unsubscribed'}
+                    </h1>
+                    <p className="text-base text-foreground/90">
+                      <span className="break-all font-semibold">{info.email}</span> will no longer
+                      receive campaign emails
+                      {info.organization_name ? ` from ${info.organization_name}` : ''}.
+                    </p>
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-                    {state === 'already' ? 'Already unsubscribed' : 'You are unsubscribed'}
-                  </h1>
-                  <p className="text-muted-foreground">
-                    <span className="font-medium text-foreground">{info.email}</span> will no longer
-                    receive marketing emails
-                    {info.organization_name ? ` from ${info.organization_name}` : ''}.
-                  </p>
-                </div>
-                <Button asChild variant="outline">
-                  <Link href="/">Back to home</Link>
+                <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
+                  <Link href="/">Return to home</Link>
                 </Button>
               </div>
             )}
 
             {state === 'error' && (
-              <div className="space-y-5 text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-destructive/15 text-destructive">
-                  <AlertCircle className="h-7 w-7" />
+              <div className="space-y-5">
+                <div
+                  role="alert"
+                  className="flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4"
+                >
+                  <AlertCircle
+                    className="mt-0.5 h-6 w-6 shrink-0 text-destructive"
+                    aria-hidden="true"
+                  />
+                  <div className="space-y-1">
+                    <h1 className="text-xl font-bold text-foreground">Link unavailable</h1>
+                    <p className="text-base text-foreground/90">{errorMessage}</p>
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-                    Link unavailable
-                  </h1>
-                  <p className="text-muted-foreground">{errorMessage}</p>
-                </div>
-                <Button asChild variant="outline">
-                  <Link href="/">Go home</Link>
+                <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
+                  <Link href="/">Return to home</Link>
                 </Button>
               </div>
             )}
-          </div>
-        </main>
+          </CardContent>
+        </Card>
+      </main>
 
-        <footer className="mt-10 text-center text-xs text-muted-foreground animate-[fadeIn_0.9s_ease-out]">
-          Preference center · Powered by EmailCampaign
-        </footer>
-      </div>
-
-      <style jsx global>{`
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        @keyframes riseIn {
-          from { opacity: 0; transform: translateY(12px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-      `}</style>
+      <footer className="py-6 text-center text-sm text-muted-foreground">
+        Email preferences · EmailCampaign
+      </footer>
     </div>
   );
 }
@@ -264,8 +248,8 @@ export default function UnsubscribePage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-600">
-          <Loader2 className="h-6 w-6 animate-spin" />
+        <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
+          <LoadingState label="Checking your email preference…" />
         </div>
       }
     >

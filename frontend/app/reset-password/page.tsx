@@ -10,19 +10,23 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { LoadingState } from '@/components/ui/loading-state';
 import { toast } from 'sonner';
 import Link from 'next/link';
-import { Mail, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
+import { TextSizeControl } from '@/components/ui/text-size-control';
 import { BrandLogo } from '@/components/brand-logo';
 
-const resetPasswordSchema = z.object({
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-  password_confirm: z.string().min(1, 'Please confirm your password'),
-}).refine((data) => data.password === data.password_confirm, {
-  message: "Passwords don't match",
-  path: ['password_confirm'],
-});
+const resetPasswordSchema = z
+  .object({
+    password: z.string().min(8, 'Password must be at least 8 characters'),
+    password_confirm: z.string().min(1, 'Confirm your new password'),
+  })
+  .refine((data) => data.password === data.password_confirm, {
+    message: 'The two passwords do not match',
+    path: ['password_confirm'],
+  });
 
 type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
@@ -37,20 +41,24 @@ function ResetPasswordContent() {
   useEffect(() => {
     const tokenParam = searchParams.get('token');
     if (!tokenParam) {
-      toast.error('Invalid or missing reset token');
+      toast.error('This password reset link is missing its code. Request a new link.');
       router.push('/login');
     } else {
       setToken(tokenParam);
     }
   }, [searchParams, router]);
 
-  const { register, handleSubmit, formState: { errors } } = useForm<ResetPasswordFormValues>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<ResetPasswordFormValues>({
     resolver: zodResolver(resetPasswordSchema),
   });
 
   const onSubmit = async (data: ResetPasswordFormValues) => {
     if (!token) {
-      toast.error('Invalid reset token');
+      toast.error('Invalid reset link. Request a new password reset email.');
       return;
     }
 
@@ -60,11 +68,11 @@ function ResetPasswordContent() {
         token,
         new_password: data.password,
       });
-      toast.success('Password reset successfully! Please login with your new password.');
+      toast.success('Your password has been reset. You can sign in now.');
       router.push('/login');
     } catch (error: unknown) {
       console.error(error);
-      toast.error('Failed to reset password. The link may have expired.');
+      toast.error('Could not reset your password. The link may have expired.');
     } finally {
       setIsLoading(false);
     }
@@ -75,106 +83,141 @@ function ResetPasswordContent() {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-background p-4">
-      {/* Background decoration */}
-      <div className="absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute left-1/4 top-0 h-[500px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-[120px]" />
-        <div className="absolute right-1/4 bottom-0 h-[400px] w-[400px] translate-x-1/2 translate-y-1/2 rounded-full bg-purple-500/10 blur-[100px]" />
-      </div>
-      
-      {/* Theme toggle */}
-      <div className="absolute top-4 right-4">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <header className="flex items-center justify-end gap-2 px-4 py-3 sm:px-6">
+        <TextSizeControl />
         <ThemeToggle />
-      </div>
-      
-      {/* Logo */}
-      <Link href="/" className="mb-8 transition-transform hover:scale-105">
-        <BrandLogo size={40} wordmarkClassName="text-2xl" priority />
-      </Link>
-      
-      <Card className="w-full max-w-md border-border/50 shadow-xl shadow-black/5 backdrop-blur-sm">
-        <CardHeader className="space-y-1 text-center">
-          <CardTitle className="text-2xl font-bold">Set new password</CardTitle>
-          <CardDescription>
-            Enter your new password below
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="password">New password</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter new password"
-                  {...register('password')}
-                  disabled={isLoading}
-                  className="h-11 pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  tabIndex={-1}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              {errors.password && (
-                <p className="text-sm text-destructive">{errors.password.message}</p>
-              )}
-            </div>
+      </header>
 
-            <div className="space-y-2">
-              <Label htmlFor="password_confirm">Confirm new password</Label>
-              <div className="relative">
-                <Input
-                  id="password_confirm"
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  placeholder="Confirm new password"
-                  {...register('password_confirm')}
-                  disabled={isLoading}
-                  className="h-11 pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  tabIndex={-1}
-                >
-                  {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              {errors.password_confirm && (
-                <p className="text-sm text-destructive">{errors.password_confirm.message}</p>
-              )}
-            </div>
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-8">
+        <Link href="/" className="mb-8 inline-flex items-center">
+          <BrandLogo size={40} wordmarkClassName="text-2xl" priority />
+        </Link>
 
-            <Button 
-              type="submit" 
-              className="w-full h-11" 
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Resetting...
-                </>
-              ) : (
-                'Reset password'
-              )}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+        <Card className="w-full max-w-md overflow-hidden">
+          <div className="airmail-stripe w-full" aria-hidden="true" />
+          <CardHeader className="space-y-1.5">
+            <CardTitle className="text-2xl font-bold">Choose a new password</CardTitle>
+            <CardDescription className="text-base">
+              Enter a new password of at least 8 characters.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+              <div className="space-y-2">
+                <Label htmlFor="password">New password</Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    placeholder="At least 8 characters"
+                    disabled={isLoading}
+                    className="h-12 flex-1"
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={errors.password ? 'reset-password-error' : undefined}
+                    {...register('password')}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-pressed={showPassword}
+                    className="h-12 shrink-0 px-3.5"
+                  >
+                    {showPassword ? (
+                      <>
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        <span>Hide</span>
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                        <span>Show</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+                {errors.password && (
+                  <p id="reset-password-error" className="text-sm font-medium text-destructive">
+                    {errors.password.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="password_confirm">Confirm new password</Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="password_confirm"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    placeholder="Re-enter your new password"
+                    disabled={isLoading}
+                    className="h-12 flex-1"
+                    aria-invalid={Boolean(errors.password_confirm)}
+                    aria-describedby={
+                      errors.password_confirm ? 'reset-password-confirm-error' : undefined
+                    }
+                    {...register('password_confirm')}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowConfirmPassword((v) => !v)}
+                    aria-pressed={showConfirmPassword}
+                    className="h-12 shrink-0 px-3.5"
+                  >
+                    {showConfirmPassword ? (
+                      <>
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        <span>Hide</span>
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                        <span>Show</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+                {errors.password_confirm && (
+                  <p
+                    id="reset-password-confirm-error"
+                    className="text-sm font-medium text-destructive"
+                  >
+                    {errors.password_confirm.message}
+                  </p>
+                )}
+              </div>
+
+              <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                    <span>Saving password…</span>
+                  </>
+                ) : (
+                  <span>Save new password</span>
+                )}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </main>
     </div>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-screen items-center justify-center">Loading...</div>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-background">
+          <LoadingState label="Loading password reset…" />
+        </div>
+      }
+    >
       <ResetPasswordContent />
     </Suspense>
   );
