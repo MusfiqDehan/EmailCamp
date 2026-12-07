@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Email Preferences & Unsubscribe — EmailCampaign',
-  description: 'Manage your email subscription preferences or unsubscribe from future marketing campaigns.',
+  title: 'Email preferences',
+  description: 'Manage your email subscription preferences or unsubscribe from future campaign emails.',
   robots: {
     index: false,
     follow: false,

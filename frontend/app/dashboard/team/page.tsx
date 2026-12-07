@@ -1,12 +1,25 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import api from '@/config/axios';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { PageHeader } from '@/components/ui/page-header';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { EmptyState } from '@/components/ui/empty-state';
 import { UsersRound, FileText, Bell, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatRelativeTime, getCategoryInfo } from '@/config/template-utils';
+import { getApiErrorMessage } from '@/config/api-error';
 
 interface TemplateUsage {
   id: string;
@@ -38,145 +51,170 @@ export default function TeamInsightsPage() {
   const [usageLogs, setUsageLogs] = useState<TemplateUsage[]>([]);
   const [stats, setStats] = useState<TeamStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const [usageResponse, statsResponse] = await Promise.all([
+        api.get('/campaigns/organization/template-usage/'),
+        api.get('/campaigns/organization/team-template-stats/'),
+      ]);
+      setUsageLogs(usageResponse.data.data || []);
+      setStats(statsResponse.data.data || null);
+    } catch (err) {
+      const message = getApiErrorMessage(err, 'Could not load team insights. Check your connection and try again.');
+      setError(message);
+      toast.error('Failed to fetch team insights');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      try {
-        const [usageResponse, statsResponse] = await Promise.all([
-          api.get('/campaigns/organization/template-usage/'),
-          api.get('/campaigns/organization/team-template-stats/'),
-        ]);
-        setUsageLogs(usageResponse.data.data || []);
-        setStats(statsResponse.data.data || null);
-      } catch (error) {
-        console.error(error);
-        toast.error('Failed to fetch team insights');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     fetchData();
-  }, []);
+  }, [fetchData]);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Team Insights</h1>
-        <p className="text-muted-foreground">
-          Monitor your team&apos;s template usage and activity
-        </p>
-      </div>
+      <PageHeader
+        title="Team insights"
+        description="Monitor how your team uses email templates across your organization."
+      />
 
-      {/* Stats Cards */}
-      {stats && (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Team Members</CardTitle>
-              <UsersRound className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.total_members}</div>
-              <p className="text-xs text-muted-foreground">
-                {stats.active_members_count} active
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Templates Used</CardTitle>
-              <FileText className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.total_templates_used}</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Most Used</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-lg font-bold truncate">
-                {stats.most_used_template?.name || 'N/A'}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {stats.most_used_template?.usage_count || 0} times
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Notifications</CardTitle>
-              <Bell className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{usageLogs.length}</div>
-              <p className="text-xs text-muted-foreground">Recent activities</p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Usage Logs */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Template Usage Activity</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="text-center py-12">
-              <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto" />
-              <p className="mt-4 text-muted-foreground">Loading activity...</p>
-            </div>
-          ) : usageLogs.length === 0 ? (
-            <div className="text-center py-12">
-              <UsersRound className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-lg font-semibold mb-2">No activity yet</h3>
-              <p className="text-muted-foreground">
-                Template usage by your team will appear here
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {usageLogs.map((log) => {
-                const categoryInfo = getCategoryInfo(log.template.category);
-                return (
-                  <div
-                    key={log.id}
-                    className="flex items-center justify-between p-3 rounded-lg border"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="text-2xl">{categoryInfo.icon}</div>
-                      <div>
-                        <p className="font-medium">
-                          {log.user.name} {log.action === 'duplicated' ? 'used' : log.action}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {log.template.name}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <Badge variant="secondary" className={categoryInfo.color}>
-                        {categoryInfo.label}
-                      </Badge>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {formatRelativeTime(log.created_at)}
-                      </p>
-                    </div>
+      {isLoading ? (
+        <LoadingState label="Loading team insights…" />
+      ) : error ? (
+        <ErrorState
+          title="We couldn't load team insights"
+          message={error}
+          onRetry={fetchData}
+        />
+      ) : (
+        <>
+          {stats && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Card className="min-w-0">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-semibold text-muted-foreground">
+                    Team members
+                  </CardTitle>
+                  <UsersRound className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold tabular-nums text-foreground">
+                    {stats.total_members.toLocaleString()}
                   </div>
-                );
-              })}
+                  <p className="mt-1 text-sm tabular-nums text-muted-foreground">
+                    {stats.active_members_count.toLocaleString()} active
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="min-w-0">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-semibold text-muted-foreground">
+                    Templates used
+                  </CardTitle>
+                  <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold tabular-nums text-foreground">
+                    {stats.total_templates_used.toLocaleString()}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="min-w-0">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-semibold text-muted-foreground">
+                    Most used template
+                  </CardTitle>
+                  <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </CardHeader>
+                <CardContent>
+                  <div className="truncate text-lg font-semibold text-foreground" title={stats.most_used_template?.name || 'None yet'}>
+                    {stats.most_used_template?.name || 'None yet'}
+                  </div>
+                  <p className="mt-1 text-sm tabular-nums text-muted-foreground">
+                    {(stats.most_used_template?.usage_count || 0).toLocaleString()} times
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="min-w-0">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-semibold text-muted-foreground">
+                    Recent events
+                  </CardTitle>
+                  <Bell className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold tabular-nums text-foreground">
+                    {usageLogs.length.toLocaleString()}
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">Template activities</p>
+                </CardContent>
+              </Card>
             </div>
           )}
-        </CardContent>
-      </Card>
+
+          <section className="space-y-3" aria-labelledby="template-usage-heading">
+            <h2 id="template-usage-heading" className="text-xl font-semibold text-foreground">
+              Template usage activity
+            </h2>
+
+            {usageLogs.length === 0 ? (
+              <EmptyState
+                icon={UsersRound}
+                title="No team activity yet"
+                description="When teammates use or duplicate templates, their activity will appear here."
+              />
+            ) : (
+              <div className="rounded-lg border border-border bg-card">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Team member</TableHead>
+                      <TableHead>Template</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead className="text-right">When</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {usageLogs.map((log) => {
+                      const categoryInfo = getCategoryInfo(log.template.category);
+                      const actionLabel = log.action === 'duplicated' ? 'used' : log.action;
+                      return (
+                        <TableRow key={log.id}>
+                          <TableCell className="min-w-[160px]">
+                            <p className="font-medium text-foreground break-words">
+                              {log.user.name}
+                            </p>
+                            <p className="text-sm text-muted-foreground break-words">
+                              Action: {actionLabel}
+                            </p>
+                          </TableCell>
+                          <TableCell className="min-w-[180px] text-foreground break-words">
+                            {log.template.name}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="secondary">{categoryInfo.label}</Badge>
+                          </TableCell>
+                          <TableCell className="text-right text-sm tabular-nums text-muted-foreground whitespace-nowrap">
+                            {formatRelativeTime(log.created_at)}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }

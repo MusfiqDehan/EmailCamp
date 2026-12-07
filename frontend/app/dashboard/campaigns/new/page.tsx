@@ -1,18 +1,29 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import api from '@/config/axios';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardFooter } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
+import { PageHeader } from '@/components/ui/page-header';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { EmptyState } from '@/components/ui/empty-state';
 import { toast } from 'sonner';
 import type { AxiosError } from 'axios';
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
-import Link from 'next/link';
+import { ArrowLeft, ArrowRight, Check, FileText, Loader2, Users } from 'lucide-react';
+import { cn } from '@/config/utils';
 
 interface Template {
   id: string;
@@ -35,10 +46,21 @@ interface Provider {
   provider_type?: string;
 }
 
+const WIZARD_STEPS = [
+  { id: 1, name: 'Details' },
+  { id: 2, name: 'Template' },
+  { id: 3, name: 'Recipients' },
+  { id: 4, name: 'Provider & tracking' },
+  { id: 5, name: 'Personalization' },
+  { id: 6, name: 'Review & create' },
+] as const;
+
 export default function NewCampaignPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
+  const [isFetchingResources, setIsFetchingResources] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Form State
   const [name, setName] = useState('');
@@ -67,35 +89,45 @@ export default function NewCampaignPage() {
   const [contactLists, setContactLists] = useState<ContactList[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [templatesRes, listsRes, providersRes] = await Promise.all([
-          api.get('/campaigns/templates/'),
-          api.get('/campaigns/contact-lists/'),
-          api.get('/campaigns/org/providers/')
-        ]);
+  const fetchResources = useCallback(async () => {
+    setIsFetchingResources(true);
+    setFetchError(null);
+    try {
+      const [templatesRes, listsRes, providersRes] = await Promise.all([
+        api.get('/campaigns/templates/'),
+        api.get('/campaigns/contact-lists/'),
+        api.get('/campaigns/org/providers/'),
+      ]);
 
-        const templatesData = Array.isArray(templatesRes.data) ? templatesRes.data : (templatesRes.data.data || []);
-        const listsData = Array.isArray(listsRes.data) ? listsRes.data : (listsRes.data.data || []);
-        const providersData = Array.isArray(providersRes.data) ? providersRes.data : (providersRes.data.data || []);
+      const templatesData = Array.isArray(templatesRes.data)
+        ? templatesRes.data
+        : templatesRes.data.data || [];
+      const listsData = Array.isArray(listsRes.data)
+        ? listsRes.data
+        : listsRes.data.data || [];
+      const providersData = Array.isArray(providersRes.data)
+        ? providersRes.data
+        : providersRes.data.data || [];
 
-        // Filter out global templates - only show organization-owned templates
-        const orgTemplates = templatesData.filter((t: Template) => !t.is_global);
-        setTemplates(orgTemplates);
-        setContactLists(listsData);
-        setProviders(providersData);
-      } catch (error) {
-        console.error(error);
-        toast.error('Failed to load campaign resources');
-      }
-    };
-    fetchData();
+      const orgTemplates = templatesData.filter((t: Template) => !t.is_global);
+      setTemplates(orgTemplates);
+      setContactLists(listsData);
+      setProviders(providersData);
+    } catch (error) {
+      console.error(error);
+      setFetchError('We could not load your templates, contact lists, or email providers. Try again.');
+    } finally {
+      setIsFetchingResources(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void fetchResources();
+  }, [fetchResources]);
 
   const handleTemplateSelect = (templateId: string) => {
     setSelectedTemplate(templateId);
-    const template = templates.find(t => t.id === templateId);
+    const template = templates.find((t) => t.id === templateId);
     if (template) {
       if (!subject) setSubject(template.email_subject || '');
       if (!previewText) setPreviewText(template.preview_text || '');
@@ -103,49 +135,48 @@ export default function NewCampaignPage() {
   };
 
   const handleVariableChange = (key: string, value: string) => {
-    setVariables(prev => ({ ...prev, [key]: value }));
+    setVariables((prev) => ({ ...prev, [key]: value }));
   };
 
   const handleListToggle = (listId: string) => {
-    setSelectedLists(prev =>
-      prev.includes(listId)
-        ? prev.filter(id => id !== listId)
-        : [...prev, listId]
+    setSelectedLists((prev) =>
+      prev.includes(listId) ? prev.filter((id) => id !== listId) : [...prev, listId]
     );
   };
 
-  const buildPayload = () => {
-    return {
-      name,
-      description,
-      subject,
-      preview_text: previewText,
-      email_template: selectedTemplate,
-      contact_list_ids: selectedLists,
-      email_provider: selectedProvider,
-      tags: tags.split(',').map(tag => tag.trim()).filter(tag => tag !== ''),
-      settings: {
-        track_opens: trackOpens,
-        track_clicks: trackClicks,
-        include_unsubscribe: includeUnsubscribe
-      },
-      email_variables: {
-        ...variables,
-        organization_name: variables.company_name || undefined,
-      }
-    };
-  };
+  const buildPayload = () => ({
+    name,
+    description,
+    subject,
+    preview_text: previewText,
+    email_template: selectedTemplate,
+    contact_list_ids: selectedLists,
+    email_provider: selectedProvider,
+    tags: tags
+      .split(',')
+      .map((tag) => tag.trim())
+      .filter((tag) => tag !== ''),
+    settings: {
+      track_opens: trackOpens,
+      track_clicks: trackClicks,
+      include_unsubscribe: includeUnsubscribe,
+    },
+    email_variables: {
+      ...variables,
+      organization_name: variables.company_name || undefined,
+    },
+  });
 
   const validateWizardStep = (targetStep: number): string | null => {
     if (targetStep === 1) {
-      if (!name.trim()) return 'Please enter a campaign name before continuing.';
-      if (!subject.trim()) return 'Please enter an email subject line before continuing.';
+      if (!name.trim()) return 'Enter a campaign name before continuing.';
+      if (!subject.trim()) return 'Enter an email subject line before continuing.';
     } else if (targetStep === 2) {
-      if (!selectedTemplate) return 'Please select an email template.';
+      if (!selectedTemplate) return 'Choose an email template before continuing.';
     } else if (targetStep === 3) {
-      if (selectedLists.length === 0) return 'Please select at least one contact list.';
+      if (selectedLists.length === 0) return 'Choose at least one contact list before continuing.';
     } else if (targetStep === 4) {
-      if (!selectedProvider) return 'Please select an email provider.';
+      if (!selectedProvider) return 'Choose an email provider before continuing.';
     }
     return null;
   };
@@ -164,12 +195,16 @@ export default function NewCampaignPage() {
     try {
       const payload = buildPayload();
       await api.post('/campaigns/', payload);
-      toast.success('Campaign created successfully!');
+      toast.success('Campaign created. You can send or schedule it from the Campaigns list.');
       router.push('/dashboard/campaigns');
     } catch (error: unknown) {
       console.error(error);
       const axiosError = error as AxiosError<{ detail?: string; error?: string }>;
-      toast.error(axiosError.response?.data?.detail || axiosError.response?.data?.error || 'Failed to create campaign');
+      toast.error(
+        axiosError.response?.data?.detail ||
+          axiosError.response?.data?.error ||
+          'Could not create the campaign. Check your selections and try again.'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -181,97 +216,161 @@ export default function NewCampaignPage() {
       toast.error(err);
       return;
     }
-    setStep(s => Math.min(s + 1, 6));
+    setStep((s) => Math.min(s + 1, 6));
   };
-  const prevStep = () => setStep(s => Math.max(s - 1, 1));
 
-  const currentTemplate = templates.find(t => t.id === selectedTemplate);
+  const prevStep = () => setStep((s) => Math.max(s - 1, 1));
+
+  const currentTemplate = templates.find((t) => t.id === selectedTemplate);
+  const currentStepInfo = WIZARD_STEPS[step - 1];
+  const progressPct = Math.round((step / WIZARD_STEPS.length) * 100);
+
+  if (isFetchingResources) {
+    return <LoadingState label="Loading templates, contact lists, and providers…" />;
+  }
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-20">
-      <div className="flex items-center gap-4">
-        <Link href="/dashboard/campaigns">
-          <Button variant="ghost" size="icon">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-        </Link>
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">New Campaign</h2>
-          <p className="text-muted-foreground">Create and launch a new email campaign.</p>
+    <div className="max-w-5xl space-y-6 pb-28">
+      <PageHeader
+        title="Create a campaign"
+        description="Follow the steps below to prepare your email campaign."
+        backHref="/dashboard/campaigns"
+        backLabel="Back to campaigns"
+      />
+
+      {fetchError && (
+        <ErrorState
+          title="Could not load campaign options"
+          message={fetchError}
+          onRetry={() => void fetchResources()}
+        />
+      )}
+
+      {/* Mobile stepper */}
+      <div className="rounded-lg border border-border bg-card p-4 md:hidden" aria-live="polite">
+        <div className="flex items-center justify-between gap-2 text-base font-semibold text-foreground">
+          <span>
+            Step {step} of {WIZARD_STEPS.length}: {currentStepInfo.name}
+          </span>
+          <span className="text-sm text-muted-foreground tabular-nums">{progressPct}%</span>
+        </div>
+        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
+          <div
+            className="h-full bg-primary transition-colors"
+            style={{ width: `${progressPct}%` }}
+          />
         </div>
       </div>
 
-      {/* Progress Steps */}
-      <div className="flex justify-between items-center px-4 sm:px-10 py-4 bg-card rounded-xl border shadow-sm overflow-x-auto gap-2">
-        {[1, 2, 3, 4, 5, 6].map((s) => (
-          <button
-            type="button"
-            key={s}
-            onClick={() => {
-              if (s < step) setStep(s);
-              else if (s === step + 1) nextStep();
-            }}
-            disabled={s > step + 1}
-            className="flex flex-col items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer shrink-0"
-          >
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-medium transition-all duration-300 ${step >= s ? 'bg-gradient-to-br from-primary to-purple-600 text-white shadow-lg shadow-primary/30' : 'bg-muted text-muted-foreground'
-              }`}>
-              {step > s ? <Check className="h-4 w-4" /> : s}
-            </div>
-            <span className="text-xs text-muted-foreground text-center">
-              {s === 1 ? 'Details' : s === 2 ? 'Content' : s === 3 ? 'Audience' : s === 4 ? 'Settings' : s === 5 ? 'Variables' : 'Review'}
-            </span>
-          </button>
-        ))}
-      </div>
+      {/* Desktop/tablet stepper */}
+      <nav aria-label="Campaign steps" className="hidden md:block">
+        <ol className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-card p-3">
+          {WIZARD_STEPS.map((s) => {
+            const isCurrent = step === s.id;
+            const isDone = step > s.id;
+            const isDisabled = s.id > step + 1;
+            return (
+              <li key={s.id} aria-current={isCurrent ? 'step' : undefined}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (s.id < step) setStep(s.id);
+                    else if (s.id === step + 1) nextStep();
+                  }}
+                  disabled={isDisabled}
+                  className={cn(
+                    'flex min-h-14 w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors',
+                    'focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring',
+                    'disabled:cursor-not-allowed disabled:opacity-50',
+                    isCurrent
+                      ? 'bg-accent font-semibold text-accent-foreground'
+                      : isDone
+                        ? 'text-foreground hover:bg-muted/60'
+                        : 'text-muted-foreground hover:bg-muted/40'
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums',
+                      isCurrent
+                        ? 'bg-primary text-primary-foreground'
+                        : isDone
+                          ? 'bg-success/15 text-success'
+                          : 'border border-border bg-muted text-muted-foreground'
+                    )}
+                    aria-hidden="true"
+                  >
+                    {isDone ? <Check className="h-4 w-4" /> : s.id}
+                  </span>
+                  <span className="min-w-0 text-sm leading-tight">
+                    {s.name}
+                    {isDone && <span className="sr-only"> (done)</span>}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
 
-      <Card className="min-h-[450px]">
+      <Card>
         <CardContent className="pt-6">
           {step === 1 && (
-            <div className="space-y-4 max-w-xl mx-auto">
-              <div className="grid gap-4 md:grid-cols-2">
+            <div className="mx-auto max-w-2xl space-y-5">
+              <div className="space-y-1">
+                <h2 className="text-xl font-semibold text-foreground">1. Campaign details</h2>
+                <p className="text-base text-muted-foreground">
+                  Give your campaign a name for your records and write the subject line recipients will see.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="name">Campaign Name*</Label>
+                  <Label htmlFor="campaign-name">Campaign name (required)</Label>
                   <Input
-                    id="name"
-                    placeholder="e.g., January Newsletter"
+                    id="campaign-name"
+                    placeholder="e.g., March Newsletter"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="tags">Tags (comma separated)</Label>
+                  <Label htmlFor="campaign-tags">Tags (optional)</Label>
                   <Input
-                    id="tags"
-                    placeholder="newsletter, marketing"
+                    id="campaign-tags"
+                    placeholder="newsletter, members"
                     value={tags}
                     onChange={(e) => setTags(e.target.value)}
                   />
+                  <p className="text-sm text-muted-foreground">Separate multiple tags with commas.</p>
                 </div>
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="description">Description (Internal)</Label>
+                <Label htmlFor="campaign-description">Internal notes (optional)</Label>
                 <Input
-                  id="description"
-                  placeholder="What is this campaign about?"
+                  id="campaign-description"
+                  placeholder="Short note for your team about this send"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="subject">Email Subject*</Label>
+                <Label htmlFor="campaign-subject">Email subject line (required)</Label>
                 <Input
-                  id="subject"
-                  placeholder="The subject line recipients will see"
+                  id="campaign-subject"
+                  placeholder="What recipients see in their inbox"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
                 />
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="preview_text">Preview Text</Label>
+                <Label htmlFor="campaign-preview-text">Inbox preview text (optional)</Label>
                 <Input
-                  id="preview_text"
-                  placeholder="Short summary shown in inbox"
+                  id="campaign-preview-text"
+                  placeholder="Short summary shown next to the subject line"
                   value={previewText}
                   onChange={(e) => setPreviewText(e.target.value)}
                 />
@@ -281,121 +380,243 @@ export default function NewCampaignPage() {
 
           {step === 2 && (
             <div className="space-y-6">
-              <div className="flex gap-4 items-center max-w-md mx-auto">
-                <Label className="whitespace-nowrap">Select Template*</Label>
-                <Select value={selectedTemplate} onValueChange={handleTemplateSelect}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose an email template" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {templates.map(t => (
-                      <SelectItem key={t.id} value={t.id}>{t.template_name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="space-y-1">
+                <h2 className="text-xl font-semibold text-foreground">2. Choose a template</h2>
+                <p className="text-base text-muted-foreground">
+                  Select one of your saved templates to use as the email body.
+                </p>
               </div>
 
-              {currentTemplate && (
-                <div className="max-w-3xl mx-auto rounded-xl border p-6 bg-muted/50">
-                  <h4 className="text-sm font-medium mb-4 text-muted-foreground uppercase tracking-wider">Template Preview</h4>
-                  <div
-                    dangerouslySetInnerHTML={{ __html: currentTemplate.email_body }}
-                    className="prose prose-sm max-w-none bg-card p-6 rounded-lg border shadow-sm max-h-[400px] overflow-auto dark:prose-invert"
-                  />
-                </div>
+              {templates.length === 0 ? (
+                <EmptyState
+                  icon={FileText}
+                  title="No templates found"
+                  description="Create an email template first, then return here to send it."
+                  action={
+                    <Button asChild>
+                      <Link href="/dashboard/templates/new">Create a template</Link>
+                    </Button>
+                  }
+                />
+              ) : (
+                <>
+                  <div className="max-w-md space-y-2">
+                    <Label htmlFor="campaign-template-select">Email template (required)</Label>
+                    <Select value={selectedTemplate} onValueChange={handleTemplateSelect}>
+                      <SelectTrigger id="campaign-template-select">
+                        <SelectValue placeholder="Choose a template" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {templates.map((t) => (
+                          <SelectItem key={t.id} value={t.id}>
+                            {t.template_name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {currentTemplate && (
+                    <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-4 sm:p-6">
+                      <p className="text-sm font-semibold text-muted-foreground">Template preview</p>
+                      <div
+                        dangerouslySetInnerHTML={{ __html: currentTemplate.email_body }}
+                        className="prose prose-base max-h-[400px] max-w-none overflow-auto rounded-md border border-border bg-card p-5 dark:prose-invert"
+                      />
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}
 
           {step === 3 && (
-            <div className="space-y-4">
-              <h3 className="text-lg font-medium text-center">Target Audience</h3>
-              <p className="text-sm text-muted-foreground text-center mb-6">Select which contact lists should receive this campaign.</p>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {contactLists.map(list => (
-                  <div
-                    key={list.id}
-                    className={`p-4 rounded-xl border cursor-pointer transition-all ${selectedLists.includes(list.id) ? 'border-primary bg-primary/10 ring-2 ring-primary shadow-lg shadow-primary/10' : 'hover:border-primary/50 hover:bg-muted/50'
-                      }`}
-                    onClick={() => handleListToggle(list.id)}
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <h4 className="font-medium">{list.name}</h4>
-                      {selectedLists.includes(list.id) && <Check className="h-4 w-4 text-primary" />}
-                    </div>
-                    <p className="text-sm text-muted-foreground">{list.total_contacts} contacts</p>
-                  </div>
-                ))}
+            <div className="space-y-5">
+              <div className="space-y-1">
+                <h2 className="text-xl font-semibold text-foreground">3. Choose recipients</h2>
+                <p className="text-base text-muted-foreground">
+                  Select one or more contact lists to receive this email.
+                </p>
               </div>
+
+              {contactLists.length === 0 ? (
+                <EmptyState
+                  icon={Users}
+                  title="No contact lists yet"
+                  description="Import or create a contact list before choosing recipients."
+                  action={
+                    <Button asChild>
+                      <Link href="/dashboard/contacts/import">Import contacts</Link>
+                    </Button>
+                  }
+                />
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {contactLists.map((list) => {
+                    const selected = selectedLists.includes(list.id);
+                    return (
+                      <button
+                        type="button"
+                        key={list.id}
+                        aria-pressed={selected}
+                        onClick={() => handleListToggle(list.id)}
+                        className={cn(
+                          'flex min-h-20 flex-col justify-between rounded-lg border p-4 text-left transition-colors',
+                          'focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring',
+                          selected
+                            ? 'border-primary bg-accent text-accent-foreground'
+                            : 'border-border bg-card text-foreground hover:bg-muted/50'
+                        )}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-base font-semibold">{list.name}</span>
+                          {selected && (
+                            <Check className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                          )}
+                        </div>
+                        <p className="mt-2 text-sm text-muted-foreground tabular-nums">
+                          {list.total_contacts.toLocaleString()} contacts
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
           {step === 4 && (
-            <div className="space-y-8 max-w-md mx-auto">
-              <div className="space-y-4">
-                <Label className="text-lg font-medium block text-center">Sending Configuration</Label>
-                <div className="space-y-2">
-                  <Label>Email Provider*</Label>
+            <div className="mx-auto max-w-xl space-y-6">
+              <div className="space-y-1">
+                <h2 className="text-xl font-semibold text-foreground">4. Provider and tracking</h2>
+                <p className="text-base text-muted-foreground">
+                  Choose which email service sends the campaign and what results you want to track.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="campaign-provider-select">Email provider (required)</Label>
+                {providers.length === 0 ? (
+                  <div className="rounded-lg border border-border bg-muted/40 p-4 space-y-3">
+                    <p className="text-base text-foreground">
+                      No email providers are configured yet. Add an SMTP or Amazon SES provider first.
+                    </p>
+                    <Button asChild variant="outline">
+                      <Link href="/dashboard/settings/providers/new">Add an email provider</Link>
+                    </Button>
+                  </div>
+                ) : (
                   <Select value={selectedProvider} onValueChange={setSelectedProvider}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select a sending service" />
+                    <SelectTrigger id="campaign-provider-select">
+                      <SelectValue placeholder="Choose a sending provider" />
                     </SelectTrigger>
                     <SelectContent>
-                      {providers.map(p => (
+                      {providers.map((p) => (
                         <SelectItem key={p.id} value={p.id}>
-                          {p.name} ({p.provider_type})
+                          {p.name} {p.provider_type ? `(${p.provider_type})` : ''}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                </div>
+                )}
               </div>
 
-              <div className="space-y-4 pt-4 border-t">
-                <Label className="text-lg font-medium block text-center">Tracking & Settings</Label>
-                <div className="space-y-4 bg-muted/50 p-4 rounded-xl border">
-                  <div className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/80 transition-colors">
-                    <Label htmlFor="track-opens" className="flex-1 cursor-pointer">Track Email Opens</Label>
-                    <Checkbox id="track-opens" checked={trackOpens} onCheckedChange={(val) => setTrackOpens(val as boolean)} />
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/80 transition-colors">
-                    <Label htmlFor="track-clicks" className="flex-1 cursor-pointer">Track Link Clicks</Label>
-                    <Checkbox id="track-clicks" checked={trackClicks} onCheckedChange={(val) => setTrackClicks(val as boolean)} />
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/80 transition-colors">
-                    <Label htmlFor="include-unsub" className="flex-1 cursor-pointer">Include Unsubscribe Link</Label>
-                    <Checkbox id="include-unsub" checked={includeUnsubscribe} onCheckedChange={(val) => setIncludeUnsubscribe(val as boolean)} />
-                  </div>
+              <div className="space-y-3 border-t border-border pt-6">
+                <h3 className="text-base font-semibold text-foreground">Tracking options</h3>
+                <div className="divide-y divide-border rounded-lg border border-border bg-background">
+                  <label
+                    htmlFor="track-opens"
+                    className="flex min-h-14 cursor-pointer items-center justify-between gap-4 px-4 py-3 hover:bg-muted/50"
+                  >
+                    <span>
+                      <span className="block text-base font-semibold text-foreground">
+                        Track email opens
+                      </span>
+                      <span className="block text-sm text-muted-foreground">
+                        Count how many recipients open your email.
+                      </span>
+                    </span>
+                    <Checkbox
+                      id="track-opens"
+                      checked={trackOpens}
+                      onCheckedChange={(val) => setTrackOpens(val === true)}
+                    />
+                  </label>
+
+                  <label
+                    htmlFor="track-clicks"
+                    className="flex min-h-14 cursor-pointer items-center justify-between gap-4 px-4 py-3 hover:bg-muted/50"
+                  >
+                    <span>
+                      <span className="block text-base font-semibold text-foreground">
+                        Track link clicks
+                      </span>
+                      <span className="block text-sm text-muted-foreground">
+                        Count clicks on links inside your email.
+                      </span>
+                    </span>
+                    <Checkbox
+                      id="track-clicks"
+                      checked={trackClicks}
+                      onCheckedChange={(val) => setTrackClicks(val === true)}
+                    />
+                  </label>
+
+                  <label
+                    htmlFor="include-unsub"
+                    className="flex min-h-14 cursor-pointer items-center justify-between gap-4 px-4 py-3 hover:bg-muted/50"
+                  >
+                    <span>
+                      <span className="block text-base font-semibold text-foreground">
+                        Include an unsubscribe link
+                      </span>
+                      <span className="block text-sm text-muted-foreground">
+                        Recommended so recipients can opt out easily.
+                      </span>
+                    </span>
+                    <Checkbox
+                      id="include-unsub"
+                      checked={includeUnsubscribe}
+                      onCheckedChange={(val) => setIncludeUnsubscribe(val === true)}
+                    />
+                  </label>
                 </div>
               </div>
             </div>
           )}
 
           {step === 5 && (
-            <div className="space-y-6 max-w-md mx-auto text-center">
-              <h3 className="text-lg font-medium">Email Variables</h3>
-              <p className="text-sm text-muted-foreground mb-6">Provide values for placeholders in your template.</p>
+            <div className="mx-auto max-w-xl space-y-5">
+              <div className="space-y-1">
+                <h2 className="text-xl font-semibold text-foreground">5. Personalization</h2>
+                <p className="text-base text-muted-foreground">
+                  Fill in default values for any placeholders used in your template. Leave blank if your template does not use them.
+                </p>
+              </div>
 
-              <div className="space-y-4 text-left">
+              <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Company Name</Label>
+                  <Label htmlFor="var-company-name">Organization or company name</Label>
                   <Input
+                    id="var-company-name"
                     value={variables.company_name}
                     onChange={(e) => handleVariableChange('company_name', e.target.value)}
-                    placeholder="e.g., Acme Corp"
+                    placeholder="e.g., Community Library"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Recipient First Name Placeholder</Label>
+                  <Label htmlFor="var-first-name">Fallback first name</Label>
                   <Input
+                    id="var-first-name"
                     value={variables.first_name}
                     onChange={(e) => handleVariableChange('first_name', e.target.value)}
-                    placeholder="Default if first name is missing"
+                    placeholder="Used if a contact has no first name (e.g., Friend)"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Current Year</Label>
+                  <Label htmlFor="var-year">Year</Label>
                   <Input
+                    id="var-year"
                     value={variables.year}
                     onChange={(e) => handleVariableChange('year', e.target.value)}
                   />
@@ -405,61 +626,85 @@ export default function NewCampaignPage() {
           )}
 
           {step === 6 && (
-            <div className="space-y-6 max-w-3xl mx-auto">
-              <h3 className="text-xl font-bold text-center">Review & Send</h3>
-              <div className="grid gap-6 md:grid-cols-2 p-6 rounded-xl bg-muted/50 border">
-                <div className="space-y-4">
-                  <div className="space-y-1">
-                    <span className="text-xs text-muted-foreground uppercase">Campaign Name</span>
-                    <p className="font-semibold">{name}</p>
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-xs text-muted-foreground uppercase">Subject Line</span>
-                    <p className="font-semibold">{subject}</p>
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-xs text-muted-foreground uppercase">Provider</span>
-                    <p className="font-semibold">
-                      {providers.find(p => p.id === selectedProvider)?.name || 'Not selected'}
-                    </p>
-                  </div>
-                </div>
-                <div className="space-y-4">
-                  <div className="space-y-1">
-                    <span className="text-xs text-muted-foreground uppercase">Audience</span>
-                    <p className="font-semibold">{selectedLists.length} lists selected</p>
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-xs text-muted-foreground uppercase">Template</span>
-                    <p className="font-semibold">{currentTemplate?.template_name || 'Not selected'}</p>
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-xs text-muted-foreground uppercase">Tracking</span>
-                    <p className="text-sm">
-                      Opens: {trackOpens ? 'Yes' : 'No'} • Clicks: {trackClicks ? 'Yes' : 'No'}
-                    </p>
-                  </div>
-                </div>
+            <div className="mx-auto max-w-2xl space-y-5">
+              <div className="space-y-1">
+                <h2 className="text-xl font-semibold text-foreground">6. Review and create</h2>
+                <p className="text-base text-muted-foreground">
+                  Check the summary below. After creating the campaign, you can send or schedule it right away.
+                </p>
               </div>
+
+              <dl className="grid grid-cols-1 gap-4 rounded-lg border border-border bg-background p-5 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <dt className="text-sm font-semibold text-muted-foreground">Campaign name</dt>
+                  <dd className="text-base font-semibold text-foreground">{name || '—'}</dd>
+                </div>
+                <div className="space-y-1">
+                  <dt className="text-sm font-semibold text-muted-foreground">Subject line</dt>
+                  <dd className="text-base font-semibold text-foreground">{subject || '—'}</dd>
+                </div>
+                <div className="space-y-1">
+                  <dt className="text-sm font-semibold text-muted-foreground">Template</dt>
+                  <dd className="text-base font-semibold text-foreground">
+                    {currentTemplate?.template_name || 'Not selected'}
+                  </dd>
+                </div>
+                <div className="space-y-1">
+                  <dt className="text-sm font-semibold text-muted-foreground">Recipients</dt>
+                  <dd className="text-base font-semibold text-foreground tabular-nums">
+                    {selectedLists.length} {selectedLists.length === 1 ? 'list' : 'lists'} selected
+                  </dd>
+                </div>
+                <div className="space-y-1">
+                  <dt className="text-sm font-semibold text-muted-foreground">Email provider</dt>
+                  <dd className="text-base font-semibold text-foreground">
+                    {providers.find((p) => p.id === selectedProvider)?.name || 'Not selected'}
+                  </dd>
+                </div>
+                <div className="space-y-1">
+                  <dt className="text-sm font-semibold text-muted-foreground">Tracking</dt>
+                  <dd className="text-base text-foreground">
+                    Opens: {trackOpens ? 'On' : 'Off'} · Clicks: {trackClicks ? 'On' : 'Off'} · Unsubscribe:{' '}
+                    {includeUnsubscribe ? 'On' : 'Off'}
+                  </dd>
+                </div>
+              </dl>
             </div>
           )}
         </CardContent>
-        <CardFooter className="flex justify-between border-t p-6">
-          <Button variant="outline" onClick={prevStep} disabled={step === 1 || isLoading}>
-            Back
-          </Button>
-
-          {step < 6 ? (
-            <Button onClick={nextStep} disabled={isLoading} className="bg-gradient-to-r from-primary to-purple-600 hover:opacity-90">
-              Next <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
-          ) : (
-            <Button onClick={handleCreate} disabled={isLoading} className="px-8 bg-gradient-to-r from-primary to-purple-600 hover:opacity-90">
-              {isLoading ? 'Creating...' : 'Create Campaign'}
-            </Button>
-          )}
-        </CardFooter>
       </Card>
+
+      {/* Sticky footer action bar */}
+      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-20 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4 shadow-sm lg:bottom-4">
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          onClick={prevStep}
+          disabled={step === 1 || isLoading}
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>Back</span>
+        </Button>
+
+        {step < 6 ? (
+          <Button type="button" size="lg" onClick={nextStep} disabled={isLoading}>
+            <span>Continue</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        ) : (
+          <Button type="button" size="lg" onClick={handleCreate} disabled={isLoading}>
+            {isLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <span>Creating campaign…</span>
+              </>
+            ) : (
+              <span>Create campaign</span>
+            )}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

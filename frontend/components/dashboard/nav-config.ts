@@ -1,15 +1,20 @@
 import {
   AtSign,
+  BarChart3,
+  Bell,
   Building2,
   CheckSquare,
   FileText,
   Globe,
+  Home,
   Inbox,
-  LayoutDashboard,
+  KeyRound,
   Package,
-  ScrollText,
   Send,
+  Server,
+  Settings,
   Shield,
+  UserCircle,
   Users,
   UsersRound,
   type LucideIcon,
@@ -19,129 +24,275 @@ export type NavItem = {
   title: string;
   href: string;
   icon: LucideIcon;
-  color: string;
   shortTitle?: string;
+  description?: string;
+};
+
+export type NavGroup = {
+  id: string;
+  label: string;
+  items: NavItem[];
 };
 
 export const sidebarItems: NavItem[] = [
   {
-    title: 'Dashboard',
+    title: 'Home',
     href: '/dashboard',
-    icon: LayoutDashboard,
-    color: 'text-purple-600 dark:text-purple-400',
+    icon: Home,
     shortTitle: 'Home',
-  },
-  {
-    title: 'Inbox',
-    href: '/dashboard/inbox',
-    icon: Inbox,
-    color: 'text-sky-500',
   },
   {
     title: 'Campaigns',
     href: '/dashboard/campaigns',
     icon: Send,
-    color: 'text-green-500',
+    shortTitle: 'Campaigns',
   },
   {
     title: 'Contacts',
     href: '/dashboard/contacts',
     icon: Users,
-    color: 'text-purple-500',
+    shortTitle: 'Contacts',
   },
   {
     title: 'Templates',
     href: '/dashboard/templates',
     icon: FileText,
-    color: 'text-orange-500',
+    shortTitle: 'Templates',
   },
   {
-    title: 'Delivery Logs',
+    title: 'Replies',
+    href: '/dashboard/inbox',
+    icon: Inbox,
+    shortTitle: 'Replies',
+  },
+  {
+    title: 'Reports',
     href: '/dashboard/logs',
-    icon: ScrollText,
-    color: 'text-cyan-500',
-    shortTitle: 'Logs',
+    icon: BarChart3,
+    shortTitle: 'Reports',
   },
+];
+
+export const sendingSettingsItems: NavItem[] = [
   {
-    title: 'Domains',
+    title: 'Sending domains',
     href: '/dashboard/domains',
     icon: Globe,
-    color: 'text-emerald-500',
+    description: 'Confirm you own your domain so your emails land in the inbox, not spam.',
   },
   {
-    title: 'Sender Emails',
+    title: 'Sender emails',
     href: '/dashboard/sender-emails',
     icon: AtSign,
-    color: 'text-pink-500',
-    shortTitle: 'Senders',
+    description: 'Manage the "From" names and addresses people see when you send.',
+  },
+  {
+    title: 'Email providers',
+    href: '/dashboard/settings/providers',
+    icon: Server,
+    description: 'Connect the email service that sends your campaigns (advanced setup).',
+  },
+];
+
+export const accountSettingsItems: NavItem[] = [
+  {
+    title: 'Profile and plan',
+    href: '/dashboard/profile',
+    icon: UserCircle,
+    description: 'Update your name, text size preference, and current plan.',
+  },
+  {
+    title: 'Notifications',
+    href: '/dashboard/notifications',
+    icon: Bell,
+    description: 'View alerts and choose how EmailCampaign notifies you.',
+  },
+  {
+    title: 'Password and security',
+    href: '/dashboard/settings#password',
+    icon: KeyRound,
+    description: 'Change your sign-in password.',
+  },
+];
+
+export const settingsItems: NavItem[] = [
+  ...sendingSettingsItems,
+  ...accountSettingsItems,
+];
+
+export const orgAdminItems: NavItem[] = [
+  {
+    title: 'Team',
+    href: '/dashboard/team',
+    icon: UsersRound,
+    shortTitle: 'Team',
+    description: 'See team members and organization sending activity.',
   },
 ];
 
 export const platformAdminItems: NavItem[] = [
   {
-    title: 'Admin Panel',
+    title: 'Admin overview',
     href: '/dashboard/admin',
     icon: Shield,
-    color: 'text-purple-600',
     shortTitle: 'Admin',
   },
   {
     title: 'Organizations',
     href: '/dashboard/admin/organizations',
     icon: Building2,
-    color: 'text-indigo-500',
     shortTitle: 'Orgs',
   },
   {
-    title: 'Global Templates',
-    href: '/dashboard/admin/templates',
-    icon: FileText,
-    color: 'text-cyan-500',
+    title: 'Plans',
+    href: '/dashboard/admin/packages',
+    icon: Package,
+    shortTitle: 'Plans',
   },
   {
-    title: 'Pending Approvals',
+    title: 'Approvals',
     href: '/dashboard/admin/approvals',
     icon: CheckSquare,
-    color: 'text-amber-500',
     shortTitle: 'Approvals',
   },
   {
-    title: 'Packages',
-    href: '/dashboard/admin/packages',
-    icon: Package,
-    color: 'text-violet-500',
+    title: 'Shared templates',
+    href: '/dashboard/admin/templates',
+    icon: FileText,
+    shortTitle: 'Shared',
   },
   {
-    title: 'All Domains',
+    title: 'All domains',
     href: '/dashboard/admin/domains',
     icon: Globe,
-    color: 'text-emerald-500',
+    shortTitle: 'Domains',
   },
 ];
 
-export const orgAdminItems: NavItem[] = [
+/**
+ * Grouped tenant sidebar navigation:
+ * Organized around the natural email-sending workflow.
+ */
+export function getTenantNavGroups(isOrgAdmin: boolean): NavGroup[] {
+  const setupItems: NavItem[] = [
+    {
+      title: 'Sending domains',
+      href: '/dashboard/domains',
+      icon: Globe,
+      shortTitle: 'Domains',
+    },
+    {
+      title: 'Sender emails',
+      href: '/dashboard/sender-emails',
+      icon: AtSign,
+      shortTitle: 'Senders',
+    },
+    ...(isOrgAdmin ? orgAdminItems : []),
+    {
+      title: 'Settings',
+      href: '/dashboard/settings',
+      icon: Settings,
+      shortTitle: 'Settings',
+    },
+  ];
+
+  return [
+    {
+      id: 'overview',
+      label: 'Overview',
+      items: [sidebarItems[0]],
+    },
+    {
+      id: 'email-marketing',
+      label: 'Campaigns & audience',
+      items: [sidebarItems[1], sidebarItems[2], sidebarItems[3]],
+    },
+    {
+      id: 'activity',
+      label: 'Responses & results',
+      items: [sidebarItems[4], sidebarItems[5]],
+    },
+    {
+      id: 'setup',
+      label: 'Sending & workspace',
+      items: setupItems,
+    },
+  ];
+}
+
+/**
+ * Grouped platform admin sidebar navigation:
+ * Separates tenant/billing management from moderation and infrastructure.
+ */
+export const adminNavGroups: NavGroup[] = [
   {
-    title: 'Team Insights',
-    href: '/dashboard/team',
-    icon: UsersRound,
-    color: 'text-teal-500',
-    shortTitle: 'Team',
+    id: 'platform-tenants',
+    label: 'Platform & tenants',
+    items: [
+      platformAdminItems[0], // Admin overview
+      platformAdminItems[1], // Organizations
+      platformAdminItems[2], // Plans
+    ],
+  },
+  {
+    id: 'platform-content',
+    label: 'Templates & approvals',
+    items: [
+      platformAdminItems[3], // Approvals
+      platformAdminItems[4], // Shared templates
+    ],
+  },
+  {
+    id: 'platform-deliverability',
+    label: 'Deliverability',
+    items: [
+      platformAdminItems[5], // All domains
+    ],
   },
 ];
 
 export const mobilePrimaryHrefs = [
   '/dashboard',
-  '/dashboard/inbox',
   '/dashboard/campaigns',
   '/dashboard/contacts',
+  '/dashboard/inbox',
 ] as const;
 
 export function isNavItemActive(pathname: string, href: string) {
-  if (href === '/dashboard') {
+  const cleanHref = href.split('#')[0];
+  if (cleanHref === '/dashboard') {
     return pathname === '/dashboard';
   }
-  if (href === '/dashboard/admin') {
+  if (cleanHref === '/dashboard/admin') {
     return pathname === '/dashboard/admin';
   }
-  return pathname === href || pathname.startsWith(`${href}/`);
+  if (cleanHref === '/dashboard/settings') {
+    return isSettingsHubActive(pathname);
+  }
+  return pathname === cleanHref || pathname.startsWith(`${cleanHref}/`);
+}
+
+export function isSettingsHubActive(pathname: string) {
+  const prefixes = [
+    '/dashboard/settings',
+    '/dashboard/notifications',
+    '/dashboard/profile',
+  ];
+  return prefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+export function isSettingsActive(pathname: string) {
+  const prefixes = [
+    '/dashboard/settings',
+    '/dashboard/domains',
+    '/dashboard/sender-emails',
+    '/dashboard/team',
+    '/dashboard/notifications',
+    '/dashboard/profile',
+  ];
+  return prefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
 }

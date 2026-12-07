@@ -20,22 +20,20 @@ export function BrandLogo({
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/logo.svg"
-        alt={showWordmark ? '' : 'EmailCampaign by MusfiqDehan'}
+        alt={showWordmark ? '' : 'EmailCampaign'}
         width={size}
         height={size}
-        className="shrink-0 rounded-xl shadow-lg shadow-primary/20"
+        className="shrink-0"
         {...(priority ? { fetchPriority: 'high' as const } : {})}
       />
       {showWordmark && (
         <span
-          className={cn('flex flex-col justify-center leading-none', wordmarkClassName)}
+          className={cn(
+            'text-[1.05em] font-bold leading-none tracking-tight text-foreground',
+            wordmarkClassName
+          )}
         >
-          <span className="font-brand text-[1em] font-extrabold tracking-tight">
-            EmailCampaign
-          </span>
-          <span className="font-brand-by mt-[0.28em] text-[0.52em] font-normal italic leading-none tracking-wide text-current/65">
-            by MusfiqDehan
-          </span>
+          EmailCampaign
         </span>
       )}
     </span>

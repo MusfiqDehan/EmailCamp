@@ -4,12 +4,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { Loader2, PackagePlus, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PageHeader } from '@/components/ui/page-header';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { EmptyState } from '@/components/ui/empty-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   Dialog,
@@ -39,19 +41,19 @@ import { getApiErrorMessage } from '@/config/api-error';
 
 const NUMBER_FIELDS: Array<{ key: keyof PackageInput; label: string }> = [
   { key: 'contacts_limit', label: 'Contacts limit' },
-  { key: 'campaigns_per_month', label: 'Campaigns / month' },
-  { key: 'emails_per_day', label: 'Emails / day' },
-  { key: 'emails_per_month', label: 'Emails / month' },
-  { key: 'emails_per_minute', label: 'Emails / minute' },
+  { key: 'campaigns_per_month', label: 'Campaigns per month' },
+  { key: 'emails_per_day', label: 'Emails per day' },
+  { key: 'emails_per_month', label: 'Emails per month' },
+  { key: 'emails_per_minute', label: 'Emails per minute' },
   { key: 'batch_size', label: 'Batch size' },
-  { key: 'api_requests_per_minute', label: 'API req / minute' },
+  { key: 'api_requests_per_minute', label: 'API requests per minute' },
   { key: 'max_domains', label: 'Max sending domains' },
   { key: 'max_sender_emails', label: 'Max sender emails' },
 ];
 
 const FLAG_FIELDS: Array<{ key: keyof PackageInput; label: string }> = [
   { key: 'custom_domain_allowed', label: 'Custom domains' },
-  { key: 'org_owned_ses_allowed', label: 'Org-owned SES accounts' },
+  { key: 'org_owned_ses_allowed', label: 'Organization-owned SES accounts' },
   { key: 'advanced_analytics', label: 'Advanced analytics' },
   { key: 'priority_support', label: 'Priority support' },
   { key: 'bulk_email_allowed', label: 'Bulk email' },
@@ -72,16 +74,24 @@ const EMPTY_FORM: PackageInput = {
 export default function AdminPackagesPage() {
   const [packages, setPackages] = useState<Package[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Package | null>(null);
   const [form, setForm] = useState<PackageInput>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [pkgToDelete, setPkgToDelete] = useState<Package | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
       setPackages(await fetchPackages());
-    } catch {
-      toast.error('Failed to load packages');
+    } catch (err) {
+      console.error(err);
+      setError(
+        getApiErrorMessage(err, 'Unable to load plans. Try again in a moment.')
+      );
     } finally {
       setLoading(false);
     }
@@ -99,38 +109,35 @@ export default function AdminPackagesPage() {
 
   const openEdit = (pkg: Package) => {
     setEditing(pkg);
-    const form: PackageInput = { ...pkg };
-    delete (form as Partial<Package>).id;
-    delete (form as Partial<Package>).organization_count;
-    setForm(form);
+    const nextForm: PackageInput = { ...pkg };
+    delete (nextForm as Partial<Package>).id;
+    delete (nextForm as Partial<Package>).organization_count;
+    setForm(nextForm);
     setDialogOpen(true);
   };
 
   const handleSave = async () => {
     if (!form.name || !form.display_name) {
-      toast.error('Name and display name are required');
+      toast.error('Slug and display name are required');
       return;
     }
     setSaving(true);
     try {
       if (editing) {
         await updatePackage(editing.id, form);
-        toast.success(`Package '${form.name}' updated`);
+        toast.success(`Plan "${form.display_name}" updated`);
       } else {
         await createPackage(form);
-        toast.success(`Package '${form.name}' created`);
+        toast.success(`Plan "${form.display_name}" created`);
       }
       setDialogOpen(false);
       await load();
     } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, 'Failed to save package'));
+      toast.error(getApiErrorMessage(err, 'Failed to save plan'));
     } finally {
       setSaving(false);
     }
   };
-
-  const [pkgToDelete, setPkgToDelete] = useState<Package | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
 
   const handleDelete = (pkg: Package) => {
     setPkgToDelete(pkg);
@@ -141,11 +148,11 @@ export default function AdminPackagesPage() {
     setIsDeleting(true);
     try {
       await deletePackage(pkgToDelete.id);
-      toast.success(`Package '${pkgToDelete.name}' deleted`);
+      toast.success(`Plan "${pkgToDelete.display_name}" deleted`);
       setPkgToDelete(null);
       await load();
     } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, 'Failed to delete package'));
+      toast.error(getApiErrorMessage(err, 'Failed to delete plan'));
     } finally {
       setIsDeleting(false);
     }
@@ -158,145 +165,241 @@ export default function AdminPackagesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Packages"
-        description="Define subscription tiers — limits and features for each tenant. Empty number = unlimited."
+        title="Plans"
+        description="Define subscription tiers, sending limits, and included features. Changes apply immediately to organizations on each plan."
         actions={
           <Button onClick={openCreate}>
-            <PackagePlus className="h-4 w-4 mr-2" /> New package
+            <PackagePlus className="h-4 w-4" aria-hidden="true" />
+            <span>New plan</span>
           </Button>
         }
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Catalog</CardTitle>
-          <CardDescription>Changes apply immediately to every organization on the package.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin" />
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Package</TableHead>
-                  <TableHead>Domains</TableHead>
-                  <TableHead>Sender emails</TableHead>
-                  <TableHead>Emails/day</TableHead>
-                  <TableHead>Orgs</TableHead>
-                  <TableHead>Flags</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {packages.map((pkg) => (
+      {loading ? (
+        <LoadingState label="Loading plans…" />
+      ) : error ? (
+        <ErrorState
+          title="Could not load plans"
+          message={error}
+          onRetry={load}
+        />
+      ) : packages.length === 0 ? (
+        <EmptyState
+          icon={PackagePlus}
+          title="No plans yet"
+          description="Create your first plan to set sending limits and included features for organizations."
+          action={
+            <Button onClick={openCreate}>
+              <PackagePlus className="h-4 w-4" aria-hidden="true" />
+              <span>New plan</span>
+            </Button>
+          }
+        />
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Plan</TableHead>
+                <TableHead>Domains</TableHead>
+                <TableHead>Sender emails</TableHead>
+                <TableHead>Emails/day</TableHead>
+                <TableHead>Organizations</TableHead>
+                <TableHead>Included features</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {packages.map((pkg) => {
+                const enabledFlags = FLAG_FIELDS.filter(
+                  (f) => pkg[f.key as keyof Package]
+                ).map((f) => f.label);
+
+                return (
                   <TableRow key={pkg.id}>
-                    <TableCell>
-                      <span className="font-medium">{pkg.display_name}</span>
-                      <span className="text-muted-foreground text-xs ml-2">({pkg.name})</span>
-                      {pkg.is_default && <Badge className="ml-2">default</Badge>}
-                      {!pkg.is_active && <Badge variant="destructive" className="ml-2">inactive</Badge>}
+                    <TableCell className="min-w-[200px]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-foreground break-words">
+                          {pkg.display_name}
+                        </span>
+                        <span className="font-mono text-sm text-muted-foreground">
+                          ({pkg.name})
+                        </span>
+                        {pkg.is_default && <Badge variant="secondary">Default</Badge>}
+                        {!pkg.is_active && (
+                          <Badge variant="destructive">Inactive</Badge>
+                        )}
+                      </div>
                     </TableCell>
-                    <TableCell>{pkg.max_domains ?? '∞'}</TableCell>
-                    <TableCell>{pkg.max_sender_emails ?? '∞'}</TableCell>
-                    <TableCell>{pkg.emails_per_day ?? '∞'}</TableCell>
-                    <TableCell>{pkg.organization_count ?? 0}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground max-w-[220px]">
-                      {FLAG_FIELDS.filter((f) => pkg[f.key as keyof Package]).map((f) => f.label).join(', ') || '—'}
+                    <TableCell className="tabular-nums">
+                      {pkg.max_domains !== null && pkg.max_domains !== undefined
+                        ? pkg.max_domains.toLocaleString()
+                        : 'Unlimited'}
+                    </TableCell>
+                    <TableCell className="tabular-nums">
+                      {pkg.max_sender_emails !== null && pkg.max_sender_emails !== undefined
+                        ? pkg.max_sender_emails.toLocaleString()
+                        : 'Unlimited'}
+                    </TableCell>
+                    <TableCell className="tabular-nums">
+                      {pkg.emails_per_day !== null && pkg.emails_per_day !== undefined
+                        ? pkg.emails_per_day.toLocaleString()
+                        : 'Unlimited'}
+                    </TableCell>
+                    <TableCell className="tabular-nums">
+                      {(pkg.organization_count ?? 0).toLocaleString()}
+                    </TableCell>
+                    <TableCell className="max-w-[260px] text-sm text-muted-foreground break-words">
+                      {enabledFlags.length > 0 ? enabledFlags.join(', ') : '—'}
                     </TableCell>
                     <TableCell>
-                      <div className="flex gap-1">
-                        <Button variant="outline" size="sm" onClick={() => openEdit(pkg)}>
-                          <Pencil className="h-4 w-4" />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openEdit(pkg)}
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                          <span>Edit</span>
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleDelete(pkg)}>
-                          <Trash2 className="h-4 w-4 text-red-500" />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleDelete(pkg)}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          <span>Delete</span>
                         </Button>
                       </div>
                     </TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{editing ? `Edit '${editing.name}'` : 'New package'}</DialogTitle>
-            <DialogDescription>Leave a number empty for unlimited.</DialogDescription>
+            <DialogTitle>
+              {editing ? `Edit "${editing.display_name || editing.name}"` : 'New plan'}
+            </DialogTitle>
+            <DialogDescription>
+              Leave any limit empty to allow unlimited usage.
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 max-h-[60vh] overflow-auto pr-2">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="name">Slug</Label>
+          <div className="max-h-[60vh] space-y-6 overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="plan-slug">Slug</Label>
                 <Input
-                  id="name"
+                  id="plan-slug"
                   placeholder="growth"
                   value={form.name}
                   disabled={!!editing}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 />
               </div>
-              <div>
-                <Label htmlFor="display_name">Display name</Label>
+              <div className="space-y-2">
+                <Label htmlFor="plan-display-name">Display name</Label>
                 <Input
-                  id="display_name"
+                  id="plan-display-name"
                   placeholder="Growth"
                   value={form.display_name}
-                  onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, display_name: e.target.value }))
+                  }
                 />
               </div>
             </div>
-            <div>
-              <Label htmlFor="description">Description</Label>
+
+            <div className="space-y-2">
+              <Label htmlFor="plan-description">Description</Label>
               <Input
-                id="description"
+                id="plan-description"
                 value={form.description ?? ''}
-                onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, description: e.target.value }))
+                }
               />
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              {NUMBER_FIELDS.map(({ key, label }) => (
-                <div key={key}>
-                  <Label className="text-xs">{label}</Label>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={(form[key] as number | null | undefined) ?? ''}
-                    onChange={(e) => setNumber(key, e.target.value)}
-                  />
-                </div>
-              ))}
+
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold text-muted-foreground">Limits</h3>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+                {NUMBER_FIELDS.map(({ key, label }) => {
+                  const inputId = `plan-limit-${key}`;
+                  return (
+                    <div key={key} className="space-y-2">
+                      <Label htmlFor={inputId}>{label}</Label>
+                      <Input
+                        id={inputId}
+                        type="number"
+                        min={0}
+                        value={(form[key] as number | null | undefined) ?? ''}
+                        onChange={(e) => setNumber(key, e.target.value)}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {FLAG_FIELDS.map(({ key, label }) => (
-                <label key={key} className="flex items-center gap-2 text-sm">
+
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold text-muted-foreground">
+                Included features
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {FLAG_FIELDS.map(({ key, label }) => {
+                  const checkId = `plan-flag-${key}`;
+                  return (
+                    <div key={key} className="flex items-center gap-3">
+                      <Checkbox
+                        id={checkId}
+                        checked={Boolean(form[key])}
+                        onCheckedChange={(checked) =>
+                          setForm((f) => ({ ...f, [key]: checked === true }))
+                        }
+                      />
+                      <Label
+                        htmlFor={checkId}
+                        className="cursor-pointer text-sm font-normal"
+                      >
+                        {label}
+                      </Label>
+                    </div>
+                  );
+                })}
+                <div className="flex items-center gap-3">
                   <Checkbox
-                    checked={Boolean(form[key])}
-                    onCheckedChange={(checked) => setForm((f) => ({ ...f, [key]: checked === true }))}
+                    id="plan-flag-is-default"
+                    checked={Boolean(form.is_default)}
+                    onCheckedChange={(checked) =>
+                      setForm((f) => ({ ...f, is_default: checked === true }))
+                    }
                   />
-                  {label}
-                </label>
-              ))}
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={Boolean(form.is_default)}
-                  onCheckedChange={(checked) => setForm((f) => ({ ...f, is_default: checked === true }))}
-                />
-                Default for new organizations
-              </label>
+                  <Label
+                    htmlFor="plan-flag-is-default"
+                    className="cursor-pointer text-sm font-normal"
+                  >
+                    Default for new organizations
+                  </Label>
+                </div>
+              </div>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+              Cancel
+            </Button>
             <Button onClick={handleSave} disabled={saving}>
-              {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              {editing ? 'Save changes' : 'Create package'}
+              {saving && (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              )}
+              <span>{editing ? 'Save changes' : 'Create plan'}</span>
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -307,9 +410,9 @@ export default function AdminPackagesPage() {
         onOpenChange={(open) => {
           if (!open) setPkgToDelete(null);
         }}
-        title="Delete Package"
-        description={`Delete package "${pkgToDelete?.name}"? Organizations assigned to this tier should be moved first.`}
-        confirmLabel="Delete Package"
+        title="Delete plan"
+        description={`Delete "${pkgToDelete?.display_name || pkgToDelete?.name}"? Move any organizations assigned to this plan first. This action cannot be undone.`}
+        confirmLabel="Delete plan"
         variant="destructive"
         busy={isDeleting}
         onConfirm={handleDeleteConfirm}

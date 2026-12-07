@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { AtSign, Inbox, Loader2, Plus, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { AlertTriangle, AtSign, Inbox, Loader2, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -32,6 +32,9 @@ import {
 import { toast } from 'sonner';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { PageHeader } from '@/components/ui/page-header';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { EmptyState } from '@/components/ui/empty-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { SendingDomain, fetchDomains } from '@/services/domains';
 import {
@@ -47,6 +50,7 @@ export default function SenderEmailsPage() {
   const [limits, setLimits] = useState<{ max_sender_emails: number | null; used: number } | null>(null);
   const [verifiedDomains, setVerifiedDomains] = useState<SendingDomain[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [domainId, setDomainId] = useState('');
   const [localPart, setLocalPart] = useState('');
@@ -56,12 +60,15 @@ export default function SenderEmailsPage() {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const load = useCallback(async () => {
+    setError(null);
     try {
       const [senderData, domainData] = await Promise.all([fetchSenderEmails(), fetchDomains()]);
       setSenders(senderData.sender_emails);
       setLimits(senderData.limits);
       setVerifiedDomains(domainData.domains.filter((d) => d.status === 'VERIFIED'));
-    } catch {
+    } catch (err: unknown) {
+      const message = getApiErrorMessage(err, 'Could not load sender emails. Check your connection and try again.');
+      setError(message);
       toast.error('Failed to load sender emails');
     } finally {
       setLoading(false);
@@ -84,8 +91,8 @@ export default function SenderEmailsPage() {
       toast.success(
         `${created.email_address} created — ${
           created.receiving_supported
-            ? 'check your Inbox to receive replies.'
-            : 'send-only on org-owned SES.'
+            ? 'replies will appear in Replies.'
+            : 'send-only on your own AWS SES account.'
         }`
       );
       setCreateOpen(false);
@@ -115,107 +122,140 @@ export default function SenderEmailsPage() {
   };
 
   const atLimit = limits?.max_sender_emails != null && limits.used >= limits.max_sender_emails;
+  const canCreate = verifiedDomains.length > 0 && !atLimit;
+  const selectedDomainName = verifiedDomains.find((d) => d.id === domainId)?.domain || 'domain';
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Sender Emails"
+        title="Sender emails"
         description={
-          `Create addresses on your verified domains for campaigns and your inbox.${
-            limits && limits.max_sender_emails != null ? ` (${limits.used} of ${limits.max_sender_emails} used)` : ''
+          `Create addresses on your verified domains for sending campaigns and receiving replies.${
+            limits && limits.max_sender_emails != null ? ` ${limits.used} of ${limits.max_sender_emails} used.` : ''
           }`
         }
         actions={
-          <Button onClick={() => setCreateOpen(true)} disabled={verifiedDomains.length === 0 || atLimit}>
-            <Plus className="h-4 w-4 mr-2" /> New sender email
+          <Button onClick={() => setCreateOpen(true)} disabled={!canCreate}>
+            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>New sender email</span>
           </Button>
         }
       />
 
-      {verifiedDomains.length === 0 && !loading && (
-        <Card className="border-yellow-300">
-          <CardContent className="py-4 text-sm">
-            You need at least one <a className="underline" href="/dashboard/domains">verified sending domain</a>{' '}
+      {verifiedDomains.length === 0 && !loading && !error && (
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+          <p>
+            You need at least one{' '}
+            <Link href="/dashboard/domains" className="font-semibold underline underline-offset-4">
+              verified sending domain
+            </Link>{' '}
             before creating sender emails.
-          </CardContent>
-        </Card>
+          </p>
+        </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Your sender addresses</CardTitle>
-          <CardDescription>
-            Addresses on platform-managed domains also receive replies into your Inbox.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin" />
-            </div>
-          ) : senders.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-6 text-center">No sender emails yet.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Address</TableHead>
-                  <TableHead>Display name</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Receiving</TableHead>
-                  <TableHead>Actions</TableHead>
+      {loading ? (
+        <LoadingState label="Loading sender emails…" />
+      ) : error ? (
+        <ErrorState
+          title="We couldn't load sender emails"
+          message={error}
+          onRetry={load}
+        />
+      ) : senders.length === 0 ? (
+        <EmptyState
+          icon={AtSign}
+          title="No sender emails yet"
+          description="Addresses on platform-managed domains can send campaigns and receive replies."
+          action={
+            canCreate ? (
+              <Button onClick={() => setCreateOpen(true)}>
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>New sender email</span>
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <div className="rounded-lg border border-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Address</TableHead>
+                <TableHead>Display name</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Receiving</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {senders.map((sender) => (
+                <TableRow key={sender.id}>
+                  <TableCell className="min-w-[200px] font-medium text-foreground">
+                    <span className="break-all">{sender.email_address}</span>
+                  </TableCell>
+                  <TableCell className="text-foreground">
+                    {sender.display_name || '—'}
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge
+                      domain="sender_email"
+                      status={
+                        sender.status === 'ACTIVE'
+                          ? sender.is_usable
+                            ? 'ACTIVE'
+                            : 'DOMAIN_UNAVAILABLE'
+                          : sender.status
+                      }
+                    />
+                  </TableCell>
+                  <TableCell>
+                    {sender.receiving_supported ? (
+                      <span className="inline-flex items-center gap-1.5 text-sm text-foreground">
+                        <Inbox className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                        <span>Replies</span>
+                      </span>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">Send-only</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => setSenderToDelete(sender)}
+                      aria-label={`Delete ${sender.email_address}`}
+                      title={`Delete ${sender.email_address}`}
+                    >
+                      <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Delete</span>
+                    </Button>
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {senders.map((sender) => (
-                  <TableRow key={sender.id}>
-                    <TableCell className="font-medium">{sender.email_address}</TableCell>
-                    <TableCell>{sender.display_name || '—'}</TableCell>
-                    <TableCell>
-                      <StatusBadge
-                        domain="sender_email"
-                        status={
-                          sender.status === 'ACTIVE'
-                            ? sender.is_usable
-                              ? 'ACTIVE'
-                              : 'DOMAIN_UNAVAILABLE'
-                            : sender.status
-                        }
-                      />
-                    </TableCell>
-                    <TableCell>
-                      {sender.receiving_supported ? (
-                        <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                          <Inbox className="h-4 w-4" /> Inbox
-                        </span>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">Send-only</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Button variant="ghost" size="sm" onClick={() => setSenderToDelete(sender)}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>New sender email</DialogTitle>
-            <DialogDescription>Create an address on one of your verified domains.</DialogDescription>
+            <DialogDescription>
+              Create an address on one of your verified domains.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
-              <Label>Domain</Label>
+            <div className="space-y-2">
+              <Label htmlFor="sender-domain">Domain</Label>
               <Select value={domainId} onValueChange={setDomainId}>
-                <SelectTrigger>
+                <SelectTrigger id="sender-domain">
                   <SelectValue placeholder="Choose a verified domain" />
                 </SelectTrigger>
                 <SelectContent>
@@ -227,21 +267,22 @@ export default function SenderEmailsPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div>
+            <div className="space-y-2">
               <Label htmlFor="localPart">Address</Label>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <Input
                   id="localPart"
                   placeholder="support"
                   value={localPart}
                   onChange={(e) => setLocalPart(e.target.value)}
+                  className="min-w-0 flex-1"
                 />
-                <span className="text-muted-foreground whitespace-nowrap">
-                  @{verifiedDomains.find((d) => d.id === domainId)?.domain || 'domain'}
+                <span className="text-sm text-muted-foreground break-all sm:shrink-0">
+                  @{selectedDomainName}
                 </span>
               </div>
             </div>
-            <div>
+            <div className="space-y-2">
               <Label htmlFor="displayName">Display name (optional)</Label>
               <Input
                 id="displayName"
@@ -251,11 +292,13 @@ export default function SenderEmailsPage() {
               />
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              Cancel
+            </Button>
             <Button onClick={handleCreate} disabled={submitting || !domainId || !localPart.trim()}>
-              {submitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              Create
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>Create sender email</span>
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -267,8 +310,8 @@ export default function SenderEmailsPage() {
           if (!open) setSenderToDelete(null);
         }}
         title={`Delete ${senderToDelete?.email_address ?? 'sender email'}?`}
-        description="Campaigns configured to send from this address will fail validation at launch time."
-        confirmLabel="Delete Sender Email"
+        description="Deleting this address removes it permanently. Any campaigns set to send from this address will fail validation until you pick another sender."
+        confirmLabel="Delete sender email"
         variant="destructive"
         busy={isDeleting}
         onConfirm={handleDeleteConfirm}

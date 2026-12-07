@@ -5,10 +5,6 @@ import { BookOpen, ChevronDown } from 'lucide-react';
 import { cn } from '@/config/utils';
 import { DOC_GROUPS, DOC_SECTIONS } from '@/app/docs/sections';
 
-/**
- * Highlights the section currently in view. Uses a top-biased root margin so the
- * heading nearest the top of the viewport wins rather than whichever intersects first.
- */
 function useActiveSection() {
   const [activeId, setActiveId] = useState(DOC_SECTIONS[0].id);
 
@@ -44,10 +40,10 @@ function NavLinks({ activeId, onNavigate }: { activeId: string; onNavigate?: () 
     <nav className="space-y-6" aria-label="On this page">
       {DOC_GROUPS.map((group) => (
         <div key={group.group}>
-          <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="mb-2 px-3 text-sm font-semibold text-muted-foreground">
             {group.group}
           </p>
-          <ul className="space-y-0.5">
+          <ul className="space-y-1">
             {group.sections.map((section) => {
               const active = activeId === section.id;
               return (
@@ -56,17 +52,20 @@ function NavLinks({ activeId, onNavigate }: { activeId: string; onNavigate?: () 
                     href={`#${section.id}`}
                     onClick={onNavigate}
                     className={cn(
-                      'relative block rounded-lg px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'relative flex min-h-11 items-center rounded-md px-3 py-2 text-base transition-colors',
                       active
-                        ? 'bg-primary/10 font-medium text-primary'
+                        ? 'bg-accent font-semibold text-accent-foreground'
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                     )}
                     aria-current={active ? 'location' : undefined}
                   >
                     {active && (
-                      <span className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-r-full bg-primary" />
+                      <span
+                        className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-primary"
+                        aria-hidden="true"
+                      />
                     )}
-                    {section.navLabel ?? section.title}
+                    <span>{section.navLabel ?? section.title}</span>
                   </a>
                 </li>
               );
@@ -96,24 +95,32 @@ export function DocsMobileNav() {
   const activeSection = DOC_SECTIONS.find((section) => section.id === activeId);
 
   return (
-    <div className="sticky top-16 z-30 -mx-4 mb-8 border-b border-border bg-background/90 px-4 py-3 backdrop-blur-xl lg:hidden">
+    <div className="sticky top-[4.5rem] z-30 -mx-4 mb-8 border-b border-border bg-card px-4 py-3 sm:-mx-6 sm:px-6 lg:hidden">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-11 w-full items-center justify-between rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-border bg-background px-4 py-2 text-base font-semibold text-foreground transition-colors hover:bg-muted"
         aria-expanded={open}
         aria-controls="docs-mobile-toc"
         aria-label="Table of contents"
       >
-        <span className="flex items-center gap-2">
-          <BookOpen className="h-4 w-4 text-primary" />
-          <span className="truncate">{activeSection?.navLabel ?? activeSection?.title ?? 'Contents'}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <BookOpen className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <span className="truncate">
+            {activeSection?.navLabel ?? activeSection?.title ?? 'Contents'}
+          </span>
         </span>
-        <ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform', open && 'rotate-180')} />
+        <ChevronDown
+          className={cn('h-4 w-4 shrink-0 transition-transform', open && 'rotate-180')}
+          aria-hidden="true"
+        />
       </button>
 
       {open && (
-        <div id="docs-mobile-toc" className="mt-2 max-h-[60vh] overflow-y-auto rounded-xl border border-border bg-card p-3 shadow-lg">
+        <div
+          id="docs-mobile-toc"
+          className="mt-2 max-h-[60vh] overflow-y-auto rounded-lg border border-border bg-card p-3 shadow-md"
+        >
           <NavLinks activeId={activeId} onNavigate={() => setOpen(false)} />
         </div>
       )}

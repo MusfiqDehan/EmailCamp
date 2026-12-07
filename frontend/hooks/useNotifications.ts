@@ -11,10 +11,28 @@ export const useNotifications = () => {
   const [error, setError] = useState<string | null>(null);
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const wsRef = useRef<WebSocket | null>(null);
+  const mountedRef = useRef<boolean>(false);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const reconnectAttemptsRef = useRef<number>(0);
   const MAX_RECONNECT_ATTEMPTS = 5;
-  const RECONNECT_DELAY = 3001; // 3 seconds
+  const RECONNECT_DELAY = 3000; // 3 seconds
+
+  const closeSocketCleanly = useCallback((ws: WebSocket | null) => {
+    if (!ws) return;
+    ws.onmessage = null;
+    ws.onerror = null;
+    ws.onclose = null;
+    if (ws.readyState === WebSocket.CONNECTING) {
+      ws.onopen = () => {
+        ws.close(1000, 'Closed before ready');
+      };
+    } else if (ws.readyState === WebSocket.OPEN) {
+      ws.onopen = null;
+      ws.close(1000, 'Normal closure');
+    } else {
+      ws.onopen = null;
+    }
+  }, []);
 
   // Fetch notifications
   const loadNotifications = useCallback(async () => {
@@ -96,38 +114,48 @@ export const useNotifications = () => {
 
   // WebSocket connection management
   const connectWebSocket = useCallback(() => {
+    if (!mountedRef.current) return;
+
+    if (reconnectTimeoutRef.current) {
+      clearTimeout(reconnectTimeoutRef.current);
+      reconnectTimeoutRef.current = null;
+    }
+
     // Close existing connection if any
     if (wsRef.current) {
-      wsRef.current.close();
+      closeSocketCleanly(wsRef.current);
+      wsRef.current = null;
     }
 
     try {
       // Get auth token from cookies
       const accessToken = Cookies.get('access_token');
       if (!accessToken) {
-        console.error('No access token found, cannot connect to WebSocket');
         return;
       }
 
       // Create WebSocket connection with auth token
       const ws = new WebSocket(`${WS_URL}/ws/notifications/?token=${accessToken}`);
-      
+
       ws.onopen = () => {
-        console.log('WebSocket connected');
+        if (!mountedRef.current || wsRef.current !== ws) {
+          ws.close(1000, 'Stale connection');
+          return;
+        }
         setIsConnected(true);
         setError(null);
         reconnectAttemptsRef.current = 0;
       };
 
       ws.onmessage = (event) => {
+        if (!mountedRef.current || wsRef.current !== ws) return;
         try {
           const message = JSON.parse(event.data);
-          console.log('WebSocket message received:', message);
 
           if (message.type === 'notification') {
             // New notification received - add to list
             setNotifications(prev => [message.data, ...prev]);
-            
+
             // Update unread count if notification is unread
             if (!message.data.is_read) {
               setUnreadCount(prev => prev + 1);
@@ -137,43 +165,44 @@ export const useNotifications = () => {
             setUnreadCount(message.count);
           }
         } catch (err) {
-          console.error('Failed to parse WebSocket message:', err);
+          console.warn('Failed to parse WebSocket message:', err);
         }
       };
 
-      ws.onerror = (error) => {
-        console.error('WebSocket error:', error);
-        setError('WebSocket connection error');
+      ws.onerror = () => {
+        // Ignore errors from stale or intentionally closed sockets;
+        // onclose handles reconnection and surfaces an error if retries are exhausted.
+        if (!mountedRef.current || wsRef.current !== ws) return;
       };
 
       ws.onclose = (event) => {
-        console.log('WebSocket disconnected', event.code, event.reason);
+        if (!mountedRef.current || wsRef.current !== ws) return;
         setIsConnected(false);
 
         // Attempt to reconnect if not a manual close
         if (event.code !== 1000 && reconnectAttemptsRef.current < MAX_RECONNECT_ATTEMPTS) {
           reconnectAttemptsRef.current += 1;
-          console.log(`Reconnecting... Attempt ${reconnectAttemptsRef.current}/${MAX_RECONNECT_ATTEMPTS}`);
-          
+
           reconnectTimeoutRef.current = setTimeout(() => {
             connectWebSocket();
           }, RECONNECT_DELAY);
-        } else if (reconnectAttemptsRef.current >= MAX_RECONNECT_ATTEMPTS) {
-          setError('Failed to connect to notification service. Please refresh the page.');
+        } else if (event.code !== 1000 && reconnectAttemptsRef.current >= MAX_RECONNECT_ATTEMPTS) {
+          setError('Real-time updates temporarily unavailable. Refresh to reconnect.');
         }
       };
 
       wsRef.current = ws;
-    } catch (err) {
-      console.error('Failed to create WebSocket connection:', err);
-      setError('Failed to establish real-time connection');
+    } catch {
+      if (mountedRef.current) {
+        setError('Failed to establish real-time connection');
+      }
     }
-  }, []);
+  }, [closeSocketCleanly]);
 
   // Initial load and WebSocket setup
   useEffect(() => {
-    console.log('useNotifications: Initializing...');
-    
+    mountedRef.current = true;
+
     // Initial load of notifications
     const initialLoad = async () => {
       await Promise.all([loadNotifications(), loadUnreadCount()]);
@@ -185,14 +214,15 @@ export const useNotifications = () => {
 
     // Cleanup on unmount
     return () => {
-      console.log('useNotifications: Cleaning up...');
-      
+      mountedRef.current = false;
+
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
+        reconnectTimeoutRef.current = null;
       }
-      
+
       if (wsRef.current) {
-        wsRef.current.close(1000); // Normal closure
+        closeSocketCleanly(wsRef.current);
         wsRef.current = null;
       }
     };

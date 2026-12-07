@@ -1,9 +1,17 @@
 'use client';
 
 import * as React from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Circle,
+  Clock,
+  Loader2,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
   getStateDefinition,
+  type BadgeVariant,
   type StateMachineDomain,
 } from '@/config/state-machines';
 import { cn } from '@/config/utils';
@@ -16,16 +24,32 @@ export interface StatusBadgeProps {
   className?: string;
 }
 
+function getStatusIcon(variant: BadgeVariant) {
+  switch (variant) {
+    case 'success':
+      return CheckCircle2;
+    case 'info':
+      return Loader2;
+    case 'warning':
+      return Clock;
+    case 'destructive':
+      return AlertCircle;
+    default:
+      return Circle;
+  }
+}
+
 export function StatusBadge({
   domain,
   status,
   labelOverride,
-  showPulse = true,
+  showPulse: _showPulse,
   className,
 }: StatusBadgeProps) {
+  void _showPulse;
   const def = getStateDefinition(domain, status);
   const label = labelOverride ?? def.label;
-  const shouldPulse = showPulse && def.pulse;
+  const Icon = getStatusIcon(def.variant);
 
   return (
     <Badge
@@ -33,14 +57,9 @@ export function StatusBadge({
       title={def.description}
       data-state-domain={domain}
       data-state-key={def.key}
-      className={cn('gap-1.5 font-medium', className)}
+      className={cn('gap-1.5 font-semibold', className)}
     >
-      {shouldPulse && (
-        <span className="relative flex h-2 w-2" aria-hidden="true">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-current opacity-75" />
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-current" />
-        </span>
-      )}
+      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span>{label}</span>
     </Badge>
   );

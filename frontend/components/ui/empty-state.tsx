@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import { LucideIcon } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/config/utils';
 
 export interface EmptyStateProps {
@@ -22,26 +21,18 @@ export function EmptyState({
   compact = false,
   className,
 }: EmptyStateProps) {
-  const inner = (
+  return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center text-center',
-        compact ? 'py-8 px-4' : 'py-12 px-6',
+        'flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card text-center',
+        compact ? 'px-6 py-8' : 'px-6 py-12',
         className
       )}
     >
-      <div className="mb-3 rounded-full bg-muted p-3.5 text-muted-foreground">
-        <Icon className="h-6 w-6" aria-hidden="true" />
-      </div>
-      <h3 className="text-base sm:text-lg font-semibold text-foreground">{title}</h3>
-      <p className="mt-1 max-w-md text-sm text-muted-foreground">{description}</p>
-      {action && <div className="mt-4">{action}</div>}
+      <Icon className="mb-3 h-8 w-8 text-muted-foreground" aria-hidden="true" />
+      <h2 className="text-xl font-semibold text-foreground">{title}</h2>
+      <p className="mt-2 max-w-md text-base text-muted-foreground">{description}</p>
+      {action && <div className="mt-6">{action}</div>}
     </div>
-  );
-
-  return (
-    <Card className="border-dashed">
-      <CardContent className="p-0">{inner}</CardContent>
-    </Card>
   );
 }

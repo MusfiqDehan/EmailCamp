@@ -2,38 +2,49 @@
 
 import dynamic from 'next/dynamic';
 import 'react-quill-new/dist/quill.snow.css';
+import { LoadingState } from '@/components/ui/loading-state';
 
-const ReactQuill = dynamic(() => import('react-quill-new'), { 
+const ReactQuill = dynamic(() => import('react-quill-new'), {
   ssr: false,
-  loading: () => <div className="h-64 mb-12 bg-muted rounded-xl animate-pulse" />
+  loading: () => <LoadingState label="Loading editor…" className="min-h-[16rem] py-8" />,
 });
 
 interface EditorProps {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  id?: string;
 }
 
-export default function Editor({ value, onChange, placeholder }: EditorProps) {
+export default function Editor({ value, onChange, placeholder, id }: EditorProps) {
   const modules = {
     toolbar: [
-      [{ 'header': [1, 2, 3, false] }],
+      [{ header: [1, 2, 3, false] }],
       ['bold', 'italic', 'underline', 'strike', 'blockquote'],
-      [{'list': 'ordered'}, {'list': 'bullet'}, {'indent': '-1'}, {'indent': '+1'}],
+      [{ list: 'ordered' }, { list: 'bullet' }, { indent: '-1' }, { indent: '+1' }],
       ['link', 'image'],
-      ['clean']
+      ['clean'],
     ],
   };
 
   const formats = [
     'header',
-    'bold', 'italic', 'underline', 'strike', 'blockquote',
-    'list', 'indent',
-    'link', 'image'
+    'bold',
+    'italic',
+    'underline',
+    'strike',
+    'blockquote',
+    'list',
+    'indent',
+    'link',
+    'image',
   ];
 
   return (
-    <div className="editor-wrapper bg-card border rounded-xl overflow-hidden">
+    <div
+      id={id}
+      className="editor-wrapper min-w-0 w-full overflow-hidden rounded-lg border border-input bg-card"
+    >
       <ReactQuill
         theme="snow"
         value={value}
@@ -41,7 +52,7 @@ export default function Editor({ value, onChange, placeholder }: EditorProps) {
         modules={modules}
         formats={formats}
         placeholder={placeholder}
-        className="h-64 mb-12"
+        className="[&_.ql-container]:min-h-[16rem] [&_.ql-editor]:min-h-[16rem]"
       />
     </div>
   );

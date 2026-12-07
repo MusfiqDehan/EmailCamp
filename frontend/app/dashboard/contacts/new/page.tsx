@@ -5,15 +5,21 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import type { AxiosError } from 'axios';
 import api from '@/config/axios';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { PageHeader } from '@/components/ui/page-header';
 import { toast } from 'sonner';
-import type { AxiosError } from 'axios';
-import { ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
 
 const listSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -26,7 +32,11 @@ export default function NewContactListPage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
-  const { register, handleSubmit, formState: { errors } } = useForm<ListFormValues>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<ListFormValues>({
     resolver: zodResolver(listSchema),
   });
 
@@ -46,38 +56,50 @@ export default function NewContactListPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-md mx-auto">
-      <div className="flex items-center gap-4">
-        <Link href="/dashboard/contacts">
-          <Button variant="ghost" size="icon">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-        </Link>
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">New List</h2>
-          <p className="text-muted-foreground">Create a new segment for your contacts.</p>
-        </div>
-      </div>
+    <div className="max-w-3xl space-y-6">
+      <PageHeader
+        title="New contact list"
+        description="Create a new list to organise your contacts."
+        backHref="/dashboard/contacts"
+        backLabel="Back to contacts"
+      />
 
       <Card>
         <CardHeader>
-          <CardTitle>List Details</CardTitle>
-          <CardDescription>Give your contact list a name.</CardDescription>
+          <CardTitle>List details</CardTitle>
+          <CardDescription>
+            Give your contact list a clear name and an optional description.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
             <div className="space-y-2">
-              <Label htmlFor="name">List Name</Label>
-              <Input id="name" placeholder="e.g., Newsletter Subscribers" {...register('name')} />
-              {errors.name && <p className="text-sm text-red-500">{errors.name.message}</p>}
+              <Label htmlFor="name">List name</Label>
+              <Input
+                id="name"
+                placeholder="e.g., Newsletter subscribers"
+                {...register('name')}
+              />
+              {errors.name && (
+                <p className="text-sm text-destructive">{errors.name.message}</p>
+              )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="description">Description (Optional)</Label>
-              <Input id="description" placeholder="e.g., Users who signed up via website" {...register('description')} />
+              <Label htmlFor="description">Description (optional)</Label>
+              <Input
+                id="description"
+                placeholder="e.g., People who signed up on our website"
+                {...register('description')}
+              />
             </div>
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? 'Creating...' : 'Create List'}
-            </Button>
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <Button variant="outline" asChild>
+                <Link href="/dashboard/contacts">Cancel</Link>
+              </Button>
+              <Button type="submit" disabled={isLoading}>
+                {isLoading ? 'Creating…' : 'Create list'}
+              </Button>
+            </div>
           </form>
         </CardContent>
       </Card>

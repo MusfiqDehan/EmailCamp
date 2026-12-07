@@ -3,11 +3,13 @@
 import { Sidebar } from '@/components/dashboard/sidebar';
 import { Header } from '@/components/dashboard/header';
 import { MobileBottomNav } from '@/components/dashboard/mobile-bottom-nav';
-import { FloatingAgentInput } from '@/components/dashboard/FloatingAgentInput';
+import { AssistantPanel } from '@/components/dashboard/AssistantPanel';
 import { SkipLink } from '@/components/skip-link';
+import { LoadingState } from '@/components/ui/loading-state';
+import { BrandLogo } from '@/components/brand-logo';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
 export default function DashboardLayout({
   children,
@@ -16,7 +18,6 @@ export default function DashboardLayout({
 }) {
   const { isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -26,14 +27,9 @@ export default function DashboardLayout({
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <div className="relative">
-            <div className="h-16 w-16 rounded-full border-4 border-primary/20" />
-            <div className="absolute inset-0 h-16 w-16 animate-spin rounded-full border-4 border-transparent border-t-primary" />
-          </div>
-          <p className="text-sm text-muted-foreground animate-pulse">Loading your workspace...</p>
-        </div>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-6">
+        <BrandLogo size={44} wordmarkClassName="text-xl" priority />
+        <LoadingState label="Opening your workspace…" className="min-h-0 py-2" />
       </div>
     );
   }
@@ -45,21 +41,22 @@ export default function DashboardLayout({
   return (
     <div className="flex h-screen overflow-hidden bg-background">
       <SkipLink />
-      <Sidebar
-        isCollapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
-      />
+      <Sidebar />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <Header />
 
-        <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] outline-none lg:pb-0">
-          <div className="container mx-auto max-w-7xl animate-fade-in p-4 sm:p-6 lg:p-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-8"
+        >
+          <div className="w-full min-w-0 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7 xl:px-10">
             {children}
           </div>
         </main>
 
-        <FloatingAgentInput />
+        <AssistantPanel />
         <MobileBottomNav />
       </div>
     </div>

@@ -1,376 +1,316 @@
-'use client';
-
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import {
   ArrowRight,
-  Zap,
-  Lock,
-  Target,
-  Sparkles,
-  Users,
-  CheckCircle2,
+  BarChart3,
+  Check,
+  FileText,
   Globe,
-  Briefcase,
-  ChevronRight,
+  Inbox,
+  MailCheck,
+  Server,
+  Type,
+  Users,
+  UsersRound,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { BrandLogo } from '@/components/brand-logo';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
+import { TextSizeControl } from '@/components/ui/text-size-control';
 import { SiteNav } from '@/components/landing/site-nav';
 import { DashboardPreview } from '@/components/landing/dashboard-preview';
-import { BentoFeatures } from '@/components/landing/bento-features';
+import {
+  PostalDeliveryFlowSvg,
+  ReadabilityPreviewSvg,
+  StepComposeSvg,
+  StepContactsSvg,
+  StepDeliverSvg,
+} from '@/components/landing/postal-svg-animations';
 import { PricingSection } from '@/components/landing/pricing-section';
-import { TestimonialSlider } from '@/components/landing/testimonial-slider';
 import { FaqAccordion } from '@/components/landing/faq-accordion';
-import { ThemeToggle } from '@/components/ui/theme-toggle';
-import { BrandLogo } from '@/components/brand-logo';
 
-// Client logos mimicking the social proof row
-const clientLogos = [
-  { name: 'Village Labs', symbol: 'V' },
-  { name: 'Tensilave', symbol: 'T' },
-  { name: 'OneCreative', symbol: 'O' },
-  { name: 'RespBroadly', symbol: 'R' },
-  { name: 'GrowthCurve', symbol: 'G' },
+export const metadata: Metadata = {
+  title: {
+    absolute: 'EmailCampaign — Email campaigns that reach the inbox',
+  },
+  description:
+    'Manage your contacts, write reusable email templates, send from your own verified domain, and read clear delivery reports.',
+  alternates: {
+    canonical: '/',
+  },
+};
+
+const heroHighlights = [
+  'Free up to 500 contacts',
+  'No credit card required',
+  'Guided domain setup',
+] as const;
+
+const howItWorksSteps = [
+  {
+    number: '01',
+    icon: Users,
+    title: 'Add your contacts',
+    description:
+      'Upload a spreadsheet (CSV or Excel) or enter people one by one, organized into clear lists.',
+  },
+  {
+    number: '02',
+    icon: FileText,
+    title: 'Write your email',
+    description:
+      'Pick a saved template or write a fresh message in a plain editor with optional writing assistance.',
+  },
+  {
+    number: '03',
+    icon: BarChart3,
+    title: 'Send and see who opened it',
+    description:
+      'Send right away or schedule for later, then review delivered, opened, clicked, and bounced emails in one clear report.',
+  },
 ];
 
-// 3 Highlight cards in Features Overview
-const highlightPillars = [
-  {
-    icon: Zap,
-    title: 'Get ahead of problems',
-    description:
-      'Real-time bounce & spam traps prevention. Automated DNS check alerts you before emails start failing.',
-    tag: 'Deliverability',
-  },
+const realFeatures = [
   {
     icon: Globe,
-    title: 'Boost uptime & speed',
+    title: 'Your own sending domain',
     description:
-      'Global multi-region sending nodes route your campaigns through low-latency mail transit pathways.',
-    tag: 'Performance',
+      'Confirm domain ownership with guided SPF and DKIM steps so mail providers trust your organization.',
   },
   {
-    icon: Lock,
-    title: 'Designed for privacy',
+    icon: Server,
+    title: 'Flexible email providers',
     description:
-      'Zero contact data selling. Bank-grade AES-256 encryption, GDPR, and CAN-SPAM compliance guaranteed.',
-    tag: 'Enterprise Security',
+      'Connect Amazon SES, standard SMTP, SendGrid, or Brevo and check connection health anytime.',
+  },
+  {
+    icon: FileText,
+    title: 'Reusable templates',
+    description:
+      'Save newsletters, announcements, and event reminders once so you never start from scratch.',
+  },
+  {
+    icon: Inbox,
+    title: 'Replies in one place',
+    description:
+      'Connect your mailbox to read and answer subscriber replies without jumping between apps.',
+  },
+  {
+    icon: BarChart3,
+    title: 'Plain-language reports',
+    description:
+      'See who received your email, who opened it, and which addresses bounced — without confusing charts.',
+  },
+  {
+    icon: UsersRound,
+    title: 'Team workspaces',
+    description:
+      'Keep each organization separate with its own contacts, templates, domains, and role permissions.',
   },
 ];
 
-// Target segments in Growth section
-const targetSegments = [
+const accessibilityHighlights = [
   {
-    icon: Target,
-    title: 'Sales teams',
-    description: 'Personalize cold outreach sequences that bypass spam filters and land executive replies.',
+    title: 'Adjustable text size everywhere',
+    description:
+      'Switch between Normal, Large, and Extra large text from any page with one click.',
   },
   {
-    icon: Users,
-    title: 'Recruiters',
-    description: 'Reach high-value talent with multi-touch candidate outreach that feels tailored.',
+    title: 'High-contrast Light and Dark themes',
+    description:
+      'Warm paper backgrounds and deep blue actions designed for comfortable reading without glare.',
   },
   {
-    icon: Sparkles,
-    title: 'Startups',
-    description: 'Launch transactional updates and product announcements with instant SMTP setup.',
+    title: 'Plain words and labelled buttons',
+    description:
+      'Every icon carries a clear text label and every status uses both an icon and plain words.',
   },
   {
-    icon: Briefcase,
-    title: 'Agencies',
-    description: 'Manage unlimited client domains, sender identities, and deliverability logs in one place.',
-  },
-];
-
-// 3 Metric sparklines
-const growthStats = [
-  {
-    value: '30%+',
-    label: 'Increase in reply rates',
-    sublabel: 'compared to standard legacy blast tools',
-    sparkline: [20, 35, 45, 60, 55, 75, 90],
-  },
-  {
-    value: '92%',
-    label: 'Primary inbox placement rate',
-    sublabel: 'across Gmail, Outlook, and corporate mail servers',
-    sparkline: [40, 50, 65, 80, 85, 92, 98],
-  },
-  {
-    value: '3.2X',
-    label: 'Higher open volume per campaign',
-    sublabel: 'driven by AI-optimized send times and personalized subject lines',
-    sparkline: [30, 45, 60, 70, 85, 95, 100],
+    title: 'Step-by-step campaign sending',
+    description:
+      'A guided 6-step checklist helps you review recipients, subject lines, and tracking before sending.',
   },
 ];
 
 export default function LandingPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-background pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
-      <SiteNav />
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <SiteNav variant="home" />
 
-      <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
-        {/* ================================================================= */}
-        {/* 1. HERO SECTION                                                   */}
-        {/* ================================================================= */}
-        <section className="relative isolate overflow-hidden pt-12 pb-16 sm:pt-20 sm:pb-24 lg:pt-24 lg:pb-28">
-          {/* Subtle warm purple ambient glow background */}
-          <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
-            <div className="absolute left-1/2 top-0 h-[500px] w-[800px] -translate-x-1/2 -translate-y-1/4 rounded-full bg-purple-500/10 blur-[130px] dark:bg-purple-950/20" />
-            <div className="absolute right-0 top-1/3 h-[350px] w-[350px] rounded-full bg-indigo-500/10 blur-[100px] dark:bg-indigo-950/20" />
-          </div>
-
-          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col items-center text-center">
-              {/* Badge */}
-              <div className="animate-fade-in mb-6 inline-flex items-center gap-2 rounded-full border border-purple-200/60 bg-purple-50/80 px-4 py-1.5 text-xs font-semibold text-purple-700 backdrop-blur-sm sm:text-sm dark:border-purple-900/60 dark:bg-purple-950/50 dark:text-purple-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-purple-500 animate-pulse" />
-                <span>v1.0.0 is now live</span>
-                <span className="text-muted-foreground">•</span>
-                <span className="font-normal text-muted-foreground">AI-Powered Outreach Platform</span>
-                <ChevronRight className="h-3.5 w-3.5 text-purple-600" />
+      <main id="main-content" tabIndex={-1} className="flex-1">
+        {/* Hero */}
+        <section className="py-12 sm:py-16 lg:py-24">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+            <div className="min-w-0 space-y-6 lg:col-span-6">
+              <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-sm font-semibold text-foreground shadow-xs">
+                <MailCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                <span>Clear, reliable email campaigns</span>
               </div>
 
-              {/* Main Headline */}
-              <h1 className="animate-slide-up max-w-4xl text-4xl font-extrabold tracking-tight sm:text-6xl lg:text-7xl">
-                Deliver smarter emails with{' '}
-                <span className="bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 bg-clip-text text-transparent">
-                  AI precision
-                </span>
+              <h1 className="text-4xl font-bold leading-[1.12] tracking-tight text-foreground sm:text-5xl lg:text-[3.25rem]">
+                Send email campaigns that reach the inbox.
               </h1>
 
-              {/* Subheadline */}
-              <p
-                className="animate-slide-up mt-6 max-w-2xl text-base text-muted-foreground sm:text-lg lg:text-xl"
-                style={{ animationDelay: '0.1s' }}
-              >
-                Reach real inboxes, not spam folders. A complete platform designed to scale your outbound outreach,
-                personalize every conversation, and track results in real-time.
+              <p className="max-w-xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
+                Organize your contacts, build reusable templates, verify your own sending domain,
+                and read straightforward delivery reports — designed so anyone on your team can use
+                it comfortably.
               </p>
 
-              {/* CTAs */}
-              <div
-                className="animate-slide-up mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-5"
-                style={{ animationDelay: '0.2s' }}
-              >
-                <Link href="/signup">
-                  <Button
-                    size="lg"
-                    className="h-13 rounded-full bg-foreground px-8 text-base font-semibold text-background shadow-xl transition-all hover:bg-foreground/90 hover:scale-105"
-                  >
-                    Get started for free
-                  </Button>
-                </Link>
-                <Link href="#pricing">
-                  <Button
-                    variant="ghost"
-                    size="lg"
-                    className="h-13 rounded-full px-6 text-base font-semibold text-foreground hover:bg-muted/60"
-                  >
-                    <span>View Pricing &amp; Plans</span>
-                    <ArrowRight className="ml-2 h-4 w-4 text-purple-600" />
-                  </Button>
-                </Link>
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Button asChild size="lg" className="px-7 shadow-xs">
+                  <Link href="/signup">
+                    <span>Start free</span>
+                    <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" size="lg" className="px-6">
+                  <Link href="#how-it-works">See how it works</Link>
+                </Button>
               </div>
 
-              {/* Product Preview Mockup Window */}
-              <div className="animate-scale-in mt-14 w-full" style={{ animationDelay: '0.25s' }}>
-                <DashboardPreview />
-              </div>
+              <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-sm font-medium text-muted-foreground">
+                {heroHighlights.map((item) => (
+                  <li key={item} className="inline-flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
 
-              {/* Social Proof Brand Logos */}
-              <div className="mt-16 w-full border-t border-border/50 pt-10">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Powering delivery for modern teams &amp; agencies worldwide
-                </p>
-                <div className="mt-6 flex flex-wrap items-center justify-center gap-8 sm:gap-12 lg:gap-16 opacity-70 grayscale transition-all hover:grayscale-0">
-                  {clientLogos.map((client) => (
-                    <div key={client.name} className="flex items-center gap-2">
-                      <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-foreground/10 text-xs font-black text-foreground">
-                        {client.symbol}
-                      </div>
-                      <span className="text-sm font-bold tracking-tight text-foreground">{client.name}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+            <div className="min-w-0 lg:col-span-6">
+              <DashboardPreview />
             </div>
           </div>
         </section>
 
-        {/* ================================================================= */}
-        {/* 2. THREE-PILLAR OVERVIEW                                          */}
-        {/* ================================================================= */}
-        <section className="border-t border-border/60 bg-muted/20 py-20 sm:py-24">
-          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="text-center">
-              <span className="inline-block rounded-full bg-purple-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
-                Features
-              </span>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-                The modern deliverability difference
-              </h2>
-              <p className="mx-auto mt-3 max-w-2xl text-base text-muted-foreground">
-                All your sending infrastructure in one unified platform. Move from guesswork to data-backed inbox delivery.
-              </p>
-            </div>
-
-            <div className="mt-14 grid grid-cols-1 gap-6 md:grid-cols-3">
-              {highlightPillars.map((pillar) => (
-                <div
-                  key={pillar.title}
-                  className="group relative flex flex-col justify-between rounded-3xl border border-border/80 bg-card p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-purple-500/50 hover:shadow-xl sm:p-8"
-                >
-                  <div>
-                    <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-50 text-purple-600 shadow-sm ring-8 ring-purple-50/60 dark:bg-purple-950/50 dark:text-purple-400 dark:ring-purple-950/30">
-                      <pillar.icon className="h-7 w-7" />
-                    </div>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-purple-600 dark:text-purple-400">
-                      {pillar.tag}
-                    </span>
-                    <h3 className="mt-2 text-xl font-bold text-foreground">{pillar.title}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{pillar.description}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+        {/* Animated Postal Delivery Flow */}
+        <section className="pb-14 sm:pb-16 lg:pb-20" aria-label="How messages travel to the inbox">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <PostalDeliveryFlowSvg />
           </div>
         </section>
 
-        {/* ================================================================= */}
-        {/* 3. 2x2 DETAILED BENTO FEATURES                                    */}
-        {/* ================================================================= */}
-        <section id="features" className="scroll-mt-20 py-20 sm:py-28">
-          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="text-center">
-              <span className="inline-block rounded-full bg-purple-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
-                Core Capabilities
-              </span>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
-                Powerful features built for modern email outreach
+        {/* How it works */}
+        <section
+          id="how-it-works"
+          className="scroll-mt-20 border-y border-border bg-card py-16 sm:py-20 lg:py-24"
+        >
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl space-y-3">
+              <p className="text-sm font-semibold text-primary">How it works</p>
+              <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                Three steps from contact list to sent campaign
               </h2>
-              <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground sm:text-lg">
-                Equip your marketing and revenue operations with automated lead generation, high-converting copy, and real-time deliverability dashboards.
+              <p className="text-base text-muted-foreground sm:text-lg">
+                No hidden settings or complicated workflows. Move at your own pace from start to
+                finish.
               </p>
             </div>
 
-            <div className="mt-14">
-              <BentoFeatures />
-            </div>
-          </div>
-        </section>
-
-        {/* ================================================================= */}
-        {/* 4. GROWTH & SEGMENTS SECTION                                      */}
-        {/* ================================================================= */}
-        <section id="growth" className="scroll-mt-20 border-t border-border/60 bg-muted/15 py-20 sm:py-28">
-          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="text-center">
-              <span className="inline-block rounded-full bg-purple-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
-                Audience &amp; Scale
-              </span>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
-                Built for growth-focused teams
-              </h2>
-              <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground sm:text-lg">
-                Whether you are a solo founder or managing multi-client campaigns, EmailCampaign adapts to your workflow.
-              </p>
-            </div>
-
-            {/* 4 Segments (2x2 on tablet/desktop) */}
-            <div className="mt-14 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {targetSegments.map((segment) => (
-                <div
-                  key={segment.title}
-                  className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm transition-all hover:border-purple-500/40 hover:shadow-lg"
+            <ol className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3 lg:gap-8">
+              {howItWorksSteps.map((step, index) => (
+                <li
+                  key={step.title}
+                  className="flex flex-col justify-between gap-5 rounded-xl border border-border bg-background p-6 sm:p-7"
                 >
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
-                    <segment.icon className="h-5 w-5" />
-                  </div>
-                  <h3 className="mt-4 text-lg font-bold text-foreground">{segment.title}</h3>
-                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">{segment.description}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* 3 Large Stat Metrics with Sparkline Curves */}
-            <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {growthStats.map((stat) => (
-                <div
-                  key={stat.label}
-                  className="flex flex-col justify-between rounded-3xl border border-border/80 bg-card p-5 sm:p-7 shadow-sm"
-                >
-                  <div>
-                    <span className="text-3xl font-extrabold tracking-tight text-purple-600 sm:text-4xl lg:text-5xl dark:text-purple-400">
-                      {stat.value}
-                    </span>
-                    <h4 className="mt-2 text-sm sm:text-base font-bold text-foreground">{stat.label}</h4>
-                    <p className="mt-1 text-xs text-muted-foreground">{stat.sublabel}</p>
-                  </div>
-
-                  {/* Sparkline curve visual */}
-                  <div className="mt-5 flex h-12 sm:h-14 items-end gap-1 sm:gap-1.5 border-t border-border/40 pt-3">
-                    {stat.sparkline.map((val, idx) => (
-                      <div
-                        key={idx}
-                        className={`flex-1 rounded-t transition-all ${
-                          idx === stat.sparkline.length - 1
-                            ? 'bg-purple-600 shadow-sm shadow-purple-500/50'
-                            : 'bg-purple-200 dark:bg-purple-950/60'
-                        }`}
-                        style={{ height: `${val}%` }}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center rounded-md border border-primary/25 bg-accent px-2.5 py-1 text-sm font-bold text-accent-foreground tabular-nums">
+                        Step {step.number}
+                      </span>
+                      <step.icon
+                        className="h-6 w-6 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
                       />
-                    ))}
+                    </div>
+                    <div>
+                      {index === 0 && <StepContactsSvg />}
+                      {index === 1 && <StepComposeSvg />}
+                      {index === 2 && <StepDeliverSvg />}
+                    </div>
+                    <h3 className="text-xl font-bold text-foreground">{step.title}</h3>
+                    <p className="text-base leading-relaxed text-muted-foreground">
+                      {step.description}
+                    </p>
                   </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* Features */}
+        <section
+          id="features"
+          className="scroll-mt-20 bg-background py-16 sm:py-20 lg:py-24"
+        >
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl space-y-3">
+              <p className="text-sm font-semibold text-primary">Features</p>
+              <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                Everything a small organization needs
+              </h2>
+              <p className="text-base text-muted-foreground sm:text-lg">
+                Built around the real tasks you do every week, with none of the clutter.
+              </p>
+            </div>
+
+            <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {realFeatures.map((feature) => (
+                <div
+                  key={feature.title}
+                  className="rounded-xl border border-border bg-card p-6 shadow-xs transition-colors hover:border-primary/40"
+                >
+                  <feature.icon
+                    className="h-6 w-6 text-primary"
+                    aria-hidden="true"
+                  />
+                  <h3 className="mt-4 text-xl font-bold text-foreground">{feature.title}</h3>
+                  <p className="mt-2 text-base leading-relaxed text-muted-foreground">
+                    {feature.description}
+                  </p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* ================================================================= */}
-        {/* 5. HOW IT WORKS                                                   */}
-        {/* ================================================================= */}
-        <section id="how-it-works" className="scroll-mt-20 py-20 sm:py-24">
-          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="text-center">
-              <span className="inline-block rounded-full bg-purple-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
-                Setup Workflow
-              </span>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-                From setup to results in three simple steps
-              </h2>
-              <p className="mx-auto mt-3 max-w-2xl text-base text-muted-foreground">
-                Zero complex configuration. Connect your provider, verify your sender domain, and launch.
+        {/* Ease of use & Accessibility spotlight */}
+        <section className="border-y border-border bg-card py-16 sm:py-20 lg:py-24">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+            <div className="space-y-4 lg:col-span-5">
+              <p className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
+                <Type className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Designed for everyone</span>
               </p>
+              <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                Calm, readable, and easy to navigate
+              </h2>
+              <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
+                Most email marketing tools pack dozens of tiny icons into every corner.
+                EmailCampaign uses Braille Institute&apos;s Atkinson Hyperlegible typeface, large
+                buttons, and plain wording so anyone can send an update with confidence.
+              </p>
+              <div className="pt-2">
+                <ReadabilityPreviewSvg />
+              </div>
+              <div className="pt-2">
+                <Button asChild variant="outline" size="lg">
+                  <Link href="/docs">Browse the setup guide</Link>
+                </Button>
+              </div>
             </div>
 
-            <div className="mt-14 grid grid-cols-1 gap-8 md:grid-cols-3">
-              {[
-                {
-                  step: '01',
-                  title: 'Connect your provider',
-                  description:
-                    'Link your Gmail, Google Workspace, Outlook, or AWS SES credentials in seconds. Built-in encryption keeps tokens secure.',
-                },
-                {
-                  step: '02',
-                  title: 'Build & personalize',
-                  description:
-                    'Draft campaigns using AI prompt assistance, dynamic contact tags, and verified DKIM/SPF domain tracking.',
-                },
-                {
-                  step: '03',
-                  title: 'Send & track results',
-                  description:
-                    'Schedule delivery for peak open hours, inspect live delivery webhooks, and automate responses without manual work.',
-                },
-              ].map((item) => (
-                <div key={item.step} className="relative rounded-2xl border border-border/80 bg-card p-6 sm:p-8">
-                  <span className="text-4xl font-black text-purple-200 sm:text-5xl dark:text-purple-950">
-                    {item.step}
-                  </span>
-                  <h3 className="mt-3 text-lg font-bold text-foreground sm:text-xl">{item.title}</h3>
-                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
+              {accessibilityHighlights.map((item) => (
+                <div
+                  key={item.title}
+                  className="rounded-xl border border-border bg-background p-5 space-y-2"
+                >
+                  <h3 className="text-lg font-bold text-foreground">{item.title}</h3>
+                  <p className="text-base leading-relaxed text-muted-foreground">
                     {item.description}
                   </p>
                 </div>
@@ -379,202 +319,175 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ================================================================= */}
-        {/* 6. TESTIMONIAL SLIDER                                             */}
-        {/* ================================================================= */}
-        <section className="border-t border-border/60 bg-muted/20 py-20 sm:py-28">
-          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="mb-12 text-center">
-              <span className="inline-block rounded-full bg-purple-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
-                Customer Stories
-              </span>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-                Hear from our happy users
-              </h2>
-              <p className="mx-auto mt-3 max-w-xl text-base text-muted-foreground">
-                Real feedback from marketing leaders and growth operators scaling outbound revenue.
-              </p>
-            </div>
-
-            <TestimonialSlider />
-          </div>
-        </section>
-
-        {/* ================================================================= */}
-        {/* 7. PRICING SECTION                                                */}
-        {/* ================================================================= */}
-        <section id="pricing" className="scroll-mt-20 py-20 sm:py-28">
+        {/* Pricing */}
+        <section
+          id="pricing"
+          className="scroll-mt-20 bg-background py-16 sm:py-20 lg:py-24"
+        >
           <PricingSection />
         </section>
 
-        {/* ================================================================= */}
-        {/* 8. FAQ SECTION                                                    */}
-        {/* ================================================================= */}
-        <section id="faq" className="scroll-mt-20 border-t border-border/60 bg-muted/20 py-20 sm:py-28">
-          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="mb-12 text-center">
-              <span className="inline-block rounded-full bg-purple-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
-                Common Questions
-              </span>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-                Frequently asked questions
+        {/* FAQ */}
+        <section
+          id="faq"
+          className="scroll-mt-20 border-y border-border bg-card py-16 sm:py-20 lg:py-24"
+        >
+          <div className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+            <div className="space-y-3 lg:col-span-4">
+              <p className="text-sm font-semibold text-primary">Questions</p>
+              <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                Common questions
               </h2>
-              <p className="mx-auto mt-3 max-w-xl text-base text-muted-foreground">
-                Everything you need to know about our deliverability engine, DNS setup, and billing.
+              <p className="text-base text-muted-foreground">
+                Straight answers about domains, pricing, privacy, and getting started.
               </p>
+              <div className="pt-2">
+                <Link
+                  href="/docs"
+                  className="inline-flex items-center gap-1.5 text-base font-semibold text-primary underline underline-offset-4 hover:text-primary/80"
+                >
+                  <span>Read the full help guide</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
             </div>
-
-            <FaqAccordion />
+            <div className="lg:col-span-8">
+              <FaqAccordion />
+            </div>
           </div>
         </section>
 
-        {/* ================================================================= */}
-        {/* 9. BOTTOM CTA PRE-FOOTER                                          */}
-        {/* ================================================================= */}
-        <section className="relative isolate overflow-hidden bg-gradient-to-b from-card to-background py-20 text-center sm:py-24">
-          <div className="container mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-            <h2 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-5xl">
-              Ready to transform your email outreach?
-            </h2>
-            <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground sm:text-lg">
-              Join thousands of growth teams sending targeted campaigns with unmatched deliverability.
-            </p>
-            <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-5">
-              <Link href="/signup">
-                <Button
-                  size="lg"
-                  className="h-13 rounded-full bg-purple-600 px-8 text-base font-semibold text-white shadow-xl shadow-purple-500/25 transition-all hover:bg-purple-700 hover:scale-105"
-                >
-                  Start Your Free Trial
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
-              <Link href="/docs">
-                <Button variant="outline" size="lg" className="h-13 rounded-full px-7 text-base font-semibold">
-                  Read Onboarding Docs
-                </Button>
-              </Link>
+        {/* Final CTA */}
+        <section className="bg-background py-16 sm:py-20 lg:py-24">
+          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+            <div className="overflow-hidden rounded-xl border border-border bg-primary text-primary-foreground shadow-md">
+              <div className="airmail-stripe w-full" aria-hidden="true" />
+              <div className="flex flex-col gap-6 p-7 sm:p-10 lg:flex-row lg:items-center lg:justify-between lg:p-12">
+                <div className="max-w-xl space-y-3">
+                  <div className="inline-flex items-center gap-2.5 rounded-md bg-card/15 px-3 py-1.5">
+                    <BrandLogo size={26} showWordmark={false} />
+                    <span className="text-sm font-semibold">EmailCampaign</span>
+                  </div>
+                  <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+                    Ready to send your next newsletter?
+                  </h2>
+                  <p className="text-base text-primary-foreground/90 sm:text-lg">
+                    Create your free account in minutes. Upload your contacts, pick a template, and
+                    send whenever you are ready.
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-3">
+                  <Button
+                    asChild
+                    size="lg"
+                    variant="secondary"
+                    className="px-6 font-bold"
+                  >
+                    <Link href="/signup">
+                      <span>Create free account</span>
+                      <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    size="lg"
+                    variant="outline"
+                    className="border-primary-foreground/40 bg-transparent px-6 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
+                  >
+                    <Link href="/docs">Read setup guide</Link>
+                  </Button>
+                </div>
+              </div>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground">No credit card required • 14-day free trial • Cancel anytime</p>
           </div>
         </section>
       </main>
 
-      {/* ================================================================= */}
-      {/* 10. HIGH-FIDELITY DARK MODERN FOOTER                              */}
-      {/* ================================================================= */}
-      <footer className="border-t border-zinc-800 bg-zinc-950 text-zinc-300">
-        <div className="container mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-5">
-            {/* Col 1: Brand & Bio */}
-            <div className="lg:col-span-2">
-              <Link href="/" className="inline-flex transition-transform hover:scale-105">
-                <BrandLogo size={36} wordmarkClassName="text-xl text-white" />
+      {/* Footer */}
+      <footer className="border-t border-border bg-card">
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-3 sm:col-span-2 lg:col-span-1">
+              <Link href="/" className="inline-flex items-center">
+                <BrandLogo size={32} wordmarkClassName="text-lg" />
               </Link>
-              <p className="mt-4 max-w-sm text-sm leading-relaxed text-zinc-400">
-                Deliver smarter emails with AI precision. Next-generation email campaign management, automated DNS deliverability, and verified sender workflows for modern revenue teams.
+              <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
+                Email campaigns that reach the inbox — built for small businesses, nonprofits, and
+                community organizations.
               </p>
-              <div className="mt-6 flex items-center gap-3">
-                <span className="inline-flex h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-                <span className="text-xs font-medium text-zinc-400">All systems operational (99.9% SLA)</span>
-              </div>
             </div>
 
-            {/* Col 2: Quick Links */}
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Quick Links</h4>
-              <ul className="mt-4 space-y-2.5 text-sm text-zinc-400">
+            <div className="space-y-3">
+              <p className="text-sm font-semibold text-foreground">Product</p>
+              <ul className="space-y-2 text-base">
                 <li>
-                  <Link href="#features" className="transition-colors hover:text-white">
-                    Features
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#how-it-works" className="transition-colors hover:text-white">
+                  <Link
+                    href="/#how-it-works"
+                    className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  >
                     How it works
                   </Link>
                 </li>
                 <li>
-                  <Link href="#growth" className="transition-colors hover:text-white">
-                    Solutions
+                  <Link
+                    href="/#features"
+                    className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    Features
                   </Link>
                 </li>
                 <li>
-                  <Link href="#pricing" className="transition-colors hover:text-white">
+                  <Link
+                    href="/#pricing"
+                    className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  >
                     Pricing
                   </Link>
                 </li>
+              </ul>
+            </div>
+
+            <div className="space-y-3">
+              <p className="text-sm font-semibold text-foreground">Resources</p>
+              <ul className="space-y-2 text-base">
                 <li>
-                  <Link href="#faq" className="transition-colors hover:text-white">
-                    FAQ
+                  <Link
+                    href="/docs"
+                    className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    Help and guides
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/login"
+                    className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    Sign in
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/signup"
+                    className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    Create free account
                   </Link>
                 </li>
               </ul>
             </div>
 
-            {/* Col 3: Company */}
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Company</h4>
-              <ul className="mt-4 space-y-2.5 text-sm text-zinc-400">
-                <li>
-                  <Link href="/docs" className="transition-colors hover:text-white">
-                    Documentation
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/login" className="transition-colors hover:text-white">
-                    Customer Login
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/signup" className="transition-colors hover:text-white">
-                    Create Account
-                  </Link>
-                </li>
-                <li>
-                  <Link href="mailto:support@emailcampaign.io" className="transition-colors hover:text-white">
-                    Contact Support
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            {/* Col 4: Product & Legal */}
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Product &amp; Trust</h4>
-              <ul className="mt-4 space-y-2.5 text-sm text-zinc-400">
-                <li>
-                  <span className="inline-flex items-center gap-1.5 text-zinc-400">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-purple-500" /> GDPR Ready
-                  </span>
-                </li>
-                <li>
-                  <span className="inline-flex items-center gap-1.5 text-zinc-400">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-purple-500" /> CAN-SPAM Certified
-                  </span>
-                </li>
-                <li>
-                  <span className="inline-flex items-center gap-1.5 text-zinc-400">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-purple-500" /> AES-256 Encrypted
-                  </span>
-                </li>
-                <li>
-                  <span className="inline-flex items-center gap-1.5 text-zinc-400">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-purple-500" /> DKIM &amp; SPF Auto
-                  </span>
-                </li>
-              </ul>
+            <div className="space-y-3">
+              <p className="text-sm font-semibold text-foreground">Display</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <TextSizeControl />
+                <ThemeToggle />
+              </div>
             </div>
           </div>
 
-          {/* Bottom sub-footer */}
-          <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-zinc-800/80 pt-8 sm:flex-row">
-            <p className="text-xs text-zinc-500">
-              © {new Date().getFullYear()} EmailCampaign Inc. All rights reserved.
-            </p>
-            <div className="flex items-center gap-4">
-              <ThemeToggle className="text-zinc-400 hover:text-white hover:bg-zinc-800" />
-            </div>
+          <div className="mt-10 border-t border-border pt-6 text-sm text-muted-foreground">
+            © {new Date().getFullYear()} EmailCampaign. All rights reserved.
           </div>
         </div>
       </footer>

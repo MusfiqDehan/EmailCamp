@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Create Account — EmailCampaign',
-  description: 'Create your organization account on EmailCampaign. Start sending high-deliverability email campaigns with AI precision.',
+  title: 'Create account',
+  description: 'Create your free organization account on EmailCampaign. Manage contacts, verify your domain, and send email campaigns that reach the inbox.',
   alternates: {
     canonical: '/signup',
   },

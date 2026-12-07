@@ -21,6 +21,11 @@ const STATUS_COLORS: Record<string, string> = {
   UNSUBSCRIBED: chartColors.muted,
 };
 
+const formatStatusLabel = (status: string) => {
+  const normalized = status.replace(/_/g, ' ').toLowerCase();
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+};
+
 export function DeliveryStatusChart({ data }: DeliveryStatusChartProps) {
   const entries = Object.entries(data || {}).filter(([, stat]) => stat.count > 0);
 
@@ -30,42 +35,45 @@ export function DeliveryStatusChart({ data }: DeliveryStatusChartProps) {
 
   const chartData = entries.map(([status, stat]) => ({
     status,
+    label: formatStatusLabel(status),
     count: stat.count,
     percentage: stat.percentage,
   }));
 
   return (
-    <ResponsiveContainer width="100%" height={260}>
-      <PieChart>
-        <Pie
-          data={chartData}
-          dataKey="count"
-          nameKey="status"
-          innerRadius="55%"
-          outerRadius="85%"
-          paddingAngle={2}
-          strokeWidth={0}
-        >
-          {chartData.map((entry) => (
-            <Cell key={entry.status} fill={STATUS_COLORS[entry.status] || chartColors.muted} />
-          ))}
-        </Pie>
-        <Tooltip
-          {...chartTooltipStyle}
-          formatter={(value, _name, item) => [
-            `${Number(value).toLocaleString()} (${(item.payload as { percentage: number }).percentage}%)`,
-            (item.payload as { status: string }).status,
-          ]}
-        />
-        <Legend
-          layout="horizontal"
-          verticalAlign="bottom"
-          align="center"
-          iconType="circle"
-          iconSize={8}
-          wrapperStyle={{ fontSize: 12, paddingTop: 12 }}
-        />
-      </PieChart>
-    </ResponsiveContainer>
+    <div className="min-w-0 w-full">
+      <ResponsiveContainer width="100%" height={260}>
+        <PieChart>
+          <Pie
+            data={chartData}
+            dataKey="count"
+            nameKey="label"
+            innerRadius="55%"
+            outerRadius="85%"
+            paddingAngle={2}
+            strokeWidth={0}
+          >
+            {chartData.map((entry) => (
+              <Cell key={entry.status} fill={STATUS_COLORS[entry.status] || chartColors.muted} />
+            ))}
+          </Pie>
+          <Tooltip
+            {...chartTooltipStyle}
+            formatter={(value, _name, item) => [
+              `${Number(value).toLocaleString()} (${(item.payload as { percentage: number }).percentage}%)`,
+              (item.payload as { label: string }).label,
+            ]}
+          />
+          <Legend
+            layout="horizontal"
+            verticalAlign="bottom"
+            align="center"
+            iconType="circle"
+            iconSize={8}
+            wrapperStyle={{ fontSize: 14, paddingTop: 12 }}
+          />
+        </PieChart>
+      </ResponsiveContainer>
+    </div>
   );
 }

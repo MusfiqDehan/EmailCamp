@@ -7,33 +7,33 @@ import { cn } from '@/config/utils';
 const faqs = [
   {
     id: 'item-1',
-    question: 'How does EmailCampaign improve inbox deliverability?',
+    question: 'How does EmailCampaign help emails reach the inbox?',
     answer:
-      'We combine automated DNS configuration checks (SPF, DKIM, and DMARC alignment), real-time bounce-detection webhooks, and IP warm-up protocols. By using custom sender domains and verified credentials like AWS SES or Google Workspace, your emails land directly in inboxes instead of spam or promotion tabs.',
+      'EmailCampaign guides you through setting up SPF, DKIM, and DMARC records for your own domain and tracks bounces and complaints automatically. Sending from your verified domain through Amazon SES or your own SMTP server helps keep messages out of spam folders.',
   },
   {
     id: 'item-2',
-    question: 'Can I integrate my own custom domain & sending email?',
+    question: 'Can I use my own domain and sender email address?',
     answer:
-      'Yes! You can connect custom sending domains with dedicated DNS verification records. Once verified, you can create multiple sender addresses (e.g. hello@yourbrand.com, sales@yourbrand.com) and assign them to specific campaigns or team members.',
+      'Yes. Add your domain in Settings, copy the DNS records shown to your domain host, and verify. Once verified, you can create sender addresses such as hello@yourorganization.org and choose them when sending campaigns.',
   },
   {
     id: 'item-3',
-    question: 'Do you offer a free trial or free tier?',
+    question: 'Is there a free plan to try it out?',
     answer:
-      'Absolutely. Our Free tier includes 500 emails per month and support for Gmail and Outlook SMTP so you can test campaigns without entering a credit card. You can upgrade to Starter or Business anytime as your subscriber list scales.',
+      'Yes. The Starter plan is free forever for up to 500 contacts and works with standard SMTP providers like Gmail or Outlook, with no credit card needed.',
   },
   {
     id: 'item-4',
-    question: 'Is my subscriber data safe, encrypted, and GDPR-compliant?',
+    question: 'How is my contact list kept private and compliant?',
     answer:
-      'Yes. All contact records and sending credentials are encrypted at rest using AES-256 and in transit via TLS 1.3. We offer automated one-click unsubscribe links and complete GDPR/CAN-SPAM compliance out of the box.',
+      'Each organization has its own isolated workspace. Sending credentials are encrypted at rest, and every campaign can include a one-click unsubscribe link so people can opt out immediately.',
   },
   {
     id: 'item-5',
-    question: 'How does the AI copywriting assistant work?',
+    question: 'Can people who are not technical use EmailCampaign?',
     answer:
-      'The built-in AI assistant helps you craft high-converting subject lines, personalize body paragraphs with dynamic recipient variables (e.g., {{first_name}}, {{company}}), and optimize send schedules based on recipient activity history.',
+      'Yes. Every screen uses clear labels, large readable type, and step-by-step instructions. You can also increase text size across the entire app from the top bar or your Profile page.',
   },
 ];
 
@@ -45,32 +45,33 @@ export function FaqAccordion() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl divide-y divide-border/60 rounded-2xl border border-border/80 bg-card shadow-sm">
+    <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
       {faqs.map((faq) => {
         const isOpen = openId === faq.id;
         return (
-          <div key={faq.id} className="transition-colors">
-            <button
-              type="button"
-              onClick={() => toggle(faq.id)}
-              aria-expanded={isOpen}
-              aria-controls={`faq-answer-${faq.id}`}
-              className="flex w-full items-center justify-between p-5 text-left text-base font-semibold text-foreground hover:text-purple-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 sm:p-6"
-            >
-              <span>{faq.question}</span>
-              <span
-                className={cn(
-                  'ml-4 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted/60 text-muted-foreground transition-transform duration-200',
-                  isOpen && 'rotate-180 bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400'
-                )}
+          <div key={faq.id}>
+            <h3>
+              <button
+                type="button"
+                onClick={() => toggle(faq.id)}
+                aria-expanded={isOpen}
+                aria-controls={`faq-answer-${faq.id}`}
+                className="flex min-h-14 w-full items-center justify-between gap-4 px-5 py-4 text-left text-base font-semibold text-foreground transition-colors hover:bg-muted/50 focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring sm:px-6"
               >
-                <ChevronDown className="h-4 w-4" />
-              </span>
-            </button>
+                <span>{faq.question}</span>
+                <ChevronDown
+                  className={cn(
+                    'h-5 w-5 shrink-0 text-muted-foreground transition-transform',
+                    isOpen && 'rotate-180 text-primary'
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+            </h3>
             {isOpen && (
               <div
                 id={`faq-answer-${faq.id}`}
-                className="animate-fade-in px-5 pb-5 text-sm leading-relaxed text-muted-foreground sm:px-6 sm:pb-6"
+                className="px-5 pb-5 text-base leading-relaxed text-muted-foreground sm:px-6"
               >
                 {faq.answer}
               </div>

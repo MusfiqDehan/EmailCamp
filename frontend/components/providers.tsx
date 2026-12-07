@@ -12,17 +12,17 @@ function ThemedSonnerToaster() {
       theme={resolvedTheme === 'dark' ? 'dark' : 'light'}
       richColors
       closeButton
-      position="top-right"
+      position="bottom-right"
     />
   );
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <ThemeProvider 
-      attribute="class" 
-      defaultTheme="system" 
-      enableSystem 
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="light"
+      enableSystem
       disableTransitionOnChange={false}
     >
       <AuthProvider>

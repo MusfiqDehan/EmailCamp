@@ -1,11 +1,16 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import type { AxiosError } from 'axios';
 import api from '@/config/axios';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { PageHeader } from '@/components/ui/page-header';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { EmptyState } from '@/components/ui/empty-state';
 import {
   Search,
   Filter,
@@ -14,17 +19,10 @@ import {
   RefreshCw,
   Forward,
   Mail,
-  CheckCircle,
-  XCircle,
-  Clock,
-  AlertTriangle,
-  TrendingUp,
-  MousePointerClick,
   ChevronLeft,
   ChevronRight,
   Calendar,
   BarChart3,
-  Send
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
@@ -62,7 +60,6 @@ import {
 } from '@/components/ui/table';
 import { DeliveryStatusChart } from '@/components/dashboard/charts/delivery-status-chart';
 import { ProviderPerformanceChart } from '@/components/dashboard/charts/provider-performance-chart';
-import { PieChart } from 'lucide-react';
 
 interface EmailDeliveryLog {
   id: string;
@@ -115,26 +112,21 @@ interface Analytics {
   }>;
 }
 
-interface PaginatedResponse {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  results: EmailDeliveryLog[];
-}
-
 export default function DeliveryLogsPage() {
   const [logs, setLogs] = useState<EmailDeliveryLog[]>([]);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isAnalyticsLoading, setIsAnalyticsLoading] = useState(true);
+  const [logsError, setLogsError] = useState<string | null>(null);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  
+
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [pageSize] = useState(10);
-  
+
   // Modal states
   const [selectedLog, setSelectedLog] = useState<EmailDeliveryLog | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
@@ -143,57 +135,67 @@ export default function DeliveryLogsPage() {
   const [forwardReason, setForwardReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const fetchLogs = useCallback(async (page: number = 1) => {
-    setIsLoading(true);
-    try {
-      const params = new URLSearchParams();
-      params.append('page', page.toString());
-      params.append('page_size', pageSize.toString());
-      
-      if (searchQuery) {
-        params.append('search', searchQuery);
-      }
-      if (statusFilter && statusFilter !== 'all') {
-        params.append('delivery_status', statusFilter);
-      }
+  const fetchLogs = useCallback(
+    async (page: number = 1) => {
+      setIsLoading(true);
+      setLogsError(null);
+      try {
+        const params = new URLSearchParams();
+        params.append('page', page.toString());
+        params.append('page_size', pageSize.toString());
 
-      const response = await api.get(`/campaigns/logs/?${params.toString()}`);
-      const data = response.data;
-      
-      // Handle paginated response
-      if (data.results) {
-        setLogs(data.results);
-        setTotalCount(data.count);
-      } else if (data.data?.results) {
-        setLogs(data.data.results);
-        setTotalCount(data.data.count);
-      } else if (Array.isArray(data.data)) {
-        setLogs(data.data);
-        setTotalCount(data.data.length);
-      } else if (Array.isArray(data)) {
-        setLogs(data);
-        setTotalCount(data.length);
-      } else {
-        setLogs([]);
-        setTotalCount(0);
+        if (searchQuery) {
+          params.append('search', searchQuery);
+        }
+        if (statusFilter && statusFilter !== 'all') {
+          params.append('delivery_status', statusFilter);
+        }
+
+        const response = await api.get(`/campaigns/logs/?${params.toString()}`);
+        const data = response.data;
+
+        if (data.results) {
+          setLogs(data.results);
+          setTotalCount(data.count);
+        } else if (data.data?.results) {
+          setLogs(data.data.results);
+          setTotalCount(data.data.count);
+        } else if (Array.isArray(data.data)) {
+          setLogs(data.data);
+          setTotalCount(data.data.length);
+        } else if (Array.isArray(data)) {
+          setLogs(data);
+          setTotalCount(data.length);
+        } else {
+          setLogs([]);
+          setTotalCount(0);
+        }
+      } catch (error) {
+        console.error(error);
+        setLogsError(
+          'Could not load delivery records. Check your connection and try again.'
+        );
+        toast.error('Failed to fetch reports');
+      } finally {
+        setIsLoading(false);
       }
-    } catch (error) {
-      console.error(error);
-      toast.error('Failed to fetch delivery logs');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [searchQuery, statusFilter, pageSize]);
+    },
+    [searchQuery, statusFilter, pageSize]
+  );
 
   const fetchAnalytics = useCallback(async () => {
     setIsAnalyticsLoading(true);
+    setAnalyticsError(null);
     try {
       const response = await api.get('/campaigns/logs/analytics/');
       const data = response.data.data || response.data;
       setAnalytics(data);
     } catch (error) {
       console.error(error);
-      toast.error('Failed to fetch analytics');
+      setAnalyticsError(
+        'Could not load report summary metrics. Try refreshing to load them again.'
+      );
+      toast.error('Failed to fetch report analytics');
     } finally {
       setIsAnalyticsLoading(false);
     }
@@ -207,7 +209,6 @@ export default function DeliveryLogsPage() {
     fetchAnalytics();
   }, [fetchAnalytics]);
 
-  // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, statusFilter]);
@@ -220,7 +221,7 @@ export default function DeliveryLogsPage() {
       setIsDetailModalOpen(true);
     } catch (error) {
       console.error(error);
-      toast.error('Failed to fetch log details');
+      toast.error('Failed to fetch delivery details');
     }
   };
 
@@ -228,13 +229,16 @@ export default function DeliveryLogsPage() {
     try {
       setIsSubmitting(true);
       await api.post(`/campaigns/logs/${logId}/resend/`, {
-        reason: 'Manual resend from dashboard'
+        reason: 'Manual resend from dashboard',
       });
       toast.success('Email queued for resend');
       fetchLogs(currentPage);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error);
-      toast.error(error.response?.data?.message || 'Failed to resend email');
+      const axiosError = error as AxiosError<{ message?: string }>;
+      toast.error(
+        axiosError.response?.data?.message || 'Failed to resend email'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -242,12 +246,12 @@ export default function DeliveryLogsPage() {
 
   const handleForward = async () => {
     if (!selectedLog || !forwardEmail) return;
-    
+
     try {
       setIsSubmitting(true);
       await api.post(`/campaigns/logs/${selectedLog.id}/forward/`, {
         new_recipient: forwardEmail,
-        reason: forwardReason || 'Manual forward from dashboard'
+        reason: forwardReason || 'Manual forward from dashboard',
       });
       toast.success('Email queued for forwarding');
       setIsForwardModalOpen(false);
@@ -255,9 +259,12 @@ export default function DeliveryLogsPage() {
       setForwardReason('');
       setSelectedLog(null);
       fetchLogs(currentPage);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error);
-      toast.error(error.response?.data?.message || 'Failed to forward email');
+      const axiosError = error as AxiosError<{ message?: string }>;
+      toast.error(
+        axiosError.response?.data?.message || 'Failed to forward email'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -268,506 +275,609 @@ export default function DeliveryLogsPage() {
     setIsForwardModalOpen(true);
   };
 
-  const getStatusVariant = (status: string): "default" | "secondary" | "destructive" | "outline" | "success" | "info" | "warning" | "purple" => {
-    switch (status) {
-      case 'DELIVERED': return 'success';
-      case 'SENT': return 'info';
-      case 'QUEUED': return 'secondary';
-      case 'PENDING': return 'warning';
-      case 'FAILED': return 'destructive';
-      case 'BOUNCED': return 'destructive';
-      case 'COMPLAINED': return 'destructive';
-      case 'UNSUBSCRIBED': return 'warning';
-      case 'OPENED': return 'info';
-      case 'CLICKED': return 'purple';
-      default: return 'secondary';
-    }
-  };
-
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case 'DELIVERED': return <CheckCircle className="h-4 w-4" />;
-      case 'SENT': return <Send className="h-4 w-4" />;
-      case 'PENDING':
-      case 'QUEUED': return <Clock className="h-4 w-4" />;
-      case 'FAILED': return <XCircle className="h-4 w-4" />;
-      case 'BOUNCED':
-      case 'COMPLAINED':
-      case 'UNSUBSCRIBED': return <AlertTriangle className="h-4 w-4" />;
-      default: return <Mail className="h-4 w-4" />;
-    }
-  };
-
   const totalPages = Math.ceil(totalCount / pageSize);
 
   const formatDate = (dateString: string | null) => {
-    if (!dateString) return '-';
+    if (!dateString) return '—';
     return new Date(dateString).toLocaleString();
   };
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Delivery Logs</h2>
-          <p className="mt-1 text-muted-foreground">
-            Track and manage your email deliveries
-          </p>
-        </div>
-        <Button 
-          variant="outline" 
-          onClick={() => { fetchLogs(currentPage); fetchAnalytics(); }}
-          className="w-full sm:w-auto"
-        >
-          <RefreshCw className="mr-2 h-4 w-4" />
-          Refresh
-        </Button>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Reports"
+        description="See how your sent emails performed and inspect individual delivery records."
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => {
+              fetchLogs(currentPage);
+              fetchAnalytics();
+            }}
+          >
+            <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Refresh</span>
+          </Button>
+        }
+      />
 
-      {/* Analytics Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Emails</CardTitle>
-            <Mail className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {isAnalyticsLoading ? '...' : analytics?.total_emails?.toLocaleString() || 0}
-            </div>
-          </CardContent>
-        </Card>
+      {/* Analytics summary */}
+      {analyticsError ? (
+        <ErrorState
+          title="Summary metrics unavailable"
+          message={analyticsError}
+          onRetry={fetchAnalytics}
+        />
+      ) : (
+        <>
+          {/* Plain-language summary strip matching Home */}
+          {(() => {
+            const totalEmails = analytics?.total_emails ?? 0;
+            const deliveredCount = analytics?.delivery_rates?.DELIVERED?.count ?? 0;
+            const deliveryRate =
+              analytics?.engagement_rates?.delivery_rate ??
+              analytics?.delivery_rates?.DELIVERED?.percentage ??
+              0;
+            const openRate = analytics?.engagement_rates?.open_rate ?? 0;
+            const uniqueOpens = analytics?.engagement_rates?.unique_opens ?? 0;
+            const totalClicks = analytics?.engagement_rates?.total_clicks ?? 0;
+            const failedCount = analytics?.delivery_rates?.FAILED?.count ?? 0;
+            const bouncedCount =
+              (analytics?.engagement_rates?.hard_bounces ?? 0) +
+              (analytics?.engagement_rates?.soft_bounces ?? 0);
+            const complaintsCount = analytics?.engagement_rates?.complaints ?? 0;
+            const notDelivered = failedCount + bouncedCount;
+            const statusEntries = analytics?.delivery_rates
+              ? Object.entries(analytics.delivery_rates).filter(([, item]) => item.count > 0)
+              : [];
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Delivered</CardTitle>
-            <CheckCircle className="h-4 w-4 text-green-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">
-              {isAnalyticsLoading ? '...' : 
-                `${analytics?.delivery_rates?.DELIVERED?.percentage || 0}%`}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {analytics?.delivery_rates?.DELIVERED?.count || 0} emails
-            </p>
-          </CardContent>
-        </Card>
+            return (
+              <>
+                <section aria-label="Report summary">
+                  <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="bg-card p-5">
+                      <dt className="text-sm font-semibold text-muted-foreground">Total emails</dt>
+                      <dd className="mt-1.5 text-3xl font-bold text-foreground tabular-nums">
+                        {isAnalyticsLoading ? '…' : totalEmails.toLocaleString()}
+                      </dd>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        In selected time range
+                      </p>
+                    </div>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Open Rate</CardTitle>
-            <TrendingUp className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
-              {isAnalyticsLoading ? '...' : `${analytics?.engagement_rates?.open_rate || 0}%`}
-            </div>
-          </CardContent>
-        </Card>
+                    <div className="bg-card p-5">
+                      <dt className="text-sm font-semibold text-muted-foreground">Delivered</dt>
+                      <dd className="mt-1.5 text-3xl font-bold text-success tabular-nums">
+                        {isAnalyticsLoading ? '…' : `${deliveryRate}%`}
+                      </dd>
+                      <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                        {deliveredCount.toLocaleString()} reached inboxes
+                      </p>
+                    </div>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Click Rate</CardTitle>
-            <MousePointerClick className="h-4 w-4 text-purple-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-purple-600">
-              {isAnalyticsLoading ? '...' : `${analytics?.engagement_rates?.click_rate || 0}%`}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {analytics?.engagement_rates?.total_clicks ?? 0} total clicks
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+                    <div className="bg-card p-5">
+                      <dt className="text-sm font-semibold text-muted-foreground">Opened</dt>
+                      <dd className="mt-1.5 text-3xl font-bold text-primary tabular-nums">
+                        {isAnalyticsLoading ? '…' : `${openRate}%`}
+                      </dd>
+                      <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                        {uniqueOpens.toLocaleString()} opens · {totalClicks.toLocaleString()} link clicks
+                      </p>
+                    </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Bounce Rate</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-orange-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-orange-600">
-              {isAnalyticsLoading ? '...' : `${analytics?.engagement_rates?.bounce_rate || 0}%`}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Hard {analytics?.engagement_rates?.hard_bounces ?? 0} · Soft {analytics?.engagement_rates?.soft_bounces ?? 0}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Complaint Rate</CardTitle>
-            <XCircle className="h-4 w-4 text-red-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">
-              {isAnalyticsLoading ? '...' : `${analytics?.engagement_rates?.complaint_rate || 0}%`}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {analytics?.engagement_rates?.complaints ?? 0} complaints
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Unique Opens</CardTitle>
-            <Eye className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
-              {isAnalyticsLoading ? '...' : (analytics?.engagement_rates?.unique_opens ?? 0)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {analytics?.engagement_rates?.total_opens ?? 0} total opens
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Delivery Rate</CardTitle>
-            <Send className="h-4 w-4 text-green-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">
-              {isAnalyticsLoading ? '...' : `${analytics?.engagement_rates?.delivery_rate || 0}%`}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+                    <div className="bg-card p-5">
+                      <dt className="text-sm font-semibold text-muted-foreground">
+                        Could not deliver
+                      </dt>
+                      <dd
+                        className={`mt-1.5 text-3xl font-bold tabular-nums ${
+                          notDelivered > 0 ? 'text-destructive' : 'text-foreground'
+                        }`}
+                      >
+                        {isAnalyticsLoading ? '…' : notDelivered.toLocaleString()}
+                      </dd>
+                      <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                        {failedCount.toLocaleString()} failed · {bouncedCount.toLocaleString()} bounced
+                        {complaintsCount > 0 ? ` · ${complaintsCount.toLocaleString()} spam` : ''}
+                      </p>
+                    </div>
+                  </dl>
+                </section>
 
-      {/* Performance Charts */}
-      {!isAnalyticsLoading && analytics && analytics.total_emails > 0 && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <PieChart className="h-5 w-5" />
-                Delivery Status Breakdown
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <DeliveryStatusChart data={analytics.delivery_rates} />
-            </CardContent>
-          </Card>
+                {/* Delivery breakdown & optional multi-provider comparison */}
+                {!isAnalyticsLoading && analytics && totalEmails > 0 && (
+                  <div
+                    className={`grid grid-cols-1 gap-4 ${
+                      analytics.provider_stats && analytics.provider_stats.length > 1
+                        ? 'lg:grid-cols-2'
+                        : ''
+                    }`}
+                  >
+                    <Card className="min-w-0">
+                      <CardHeader>
+                        <CardTitle className="text-lg">What happened to your emails</CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        {statusEntries.length > 0 && (
+                          <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-background">
+                            {statusEntries.map(([statusKey, item]) => (
+                              <li
+                                key={statusKey}
+                                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-base"
+                              >
+                                <StatusBadge domain="delivery_log" status={statusKey} />
+                                <span className="font-semibold text-foreground tabular-nums">
+                                  {item.count.toLocaleString()} ({item.percentage}%)
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {statusEntries.length > 1 && (
+                          <div className="min-w-0 w-full">
+                            <DeliveryStatusChart data={analytics.delivery_rates} />
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
 
-          {analytics.provider_stats && analytics.provider_stats.length > 0 && (
+                    {analytics.provider_stats && analytics.provider_stats.length > 1 && (
+                      <Card className="min-w-0">
+                        <CardHeader>
+                          <CardTitle className="text-lg">Provider comparison</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="min-w-0 w-full">
+                            <ProviderPerformanceChart data={analytics.provider_stats} />
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </div>
+                )}
+              </>
+            );
+          })()}
+
+          {/* Provider Stats */}
+          {analytics?.provider_stats && analytics.provider_stats.length > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <BarChart3 className="h-5 w-5" />
-                  Provider Comparison
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <BarChart3
+                    className="h-5 w-5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <span>Provider performance</span>
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <ProviderPerformanceChart data={analytics.provider_stats} />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {analytics.provider_stats.map((stat) => (
+                    <div
+                      key={stat.provider}
+                      className="rounded-lg border border-border bg-muted/30 p-4"
+                    >
+                      <div className="font-semibold text-foreground break-words">
+                        {stat.provider || 'Unknown'}
+                      </div>
+                      <div className="mt-3 space-y-1.5 text-sm">
+                        <div className="flex justify-between gap-2">
+                          <span className="text-muted-foreground">Total</span>
+                          <span className="font-semibold text-foreground tabular-nums">
+                            {stat.total.toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-muted-foreground">
+                            Delivery rate
+                          </span>
+                          <span className="font-semibold text-success tabular-nums">
+                            {stat.delivery_rate}%
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-muted-foreground">
+                            Bounce rate
+                          </span>
+                          <span className="font-semibold text-destructive tabular-nums">
+                            {stat.bounce_rate}%
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </CardContent>
             </Card>
           )}
-        </div>
-      )}
-
-      {/* Provider Stats */}
-      {analytics?.provider_stats && analytics.provider_stats.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <BarChart3 className="h-5 w-5" />
-              Provider Performance
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {analytics.provider_stats.map((stat) => (
-                <div key={stat.provider} className="rounded-lg border p-4">
-                  <div className="font-medium">{stat.provider || 'Unknown'}</div>
-                  <div className="mt-2 space-y-1 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Total</span>
-                      <span className="font-medium">{stat.total}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Delivery Rate</span>
-                      <span className="font-medium text-green-600">{stat.delivery_rate}%</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Bounce Rate</span>
-                      <span className="font-medium text-red-600">{stat.bounce_rate}%</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        </>
       )}
 
       {/* Search and Filters */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search by email, subject..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
-          />
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center flex-1">
+          <div className="relative w-full sm:max-w-md flex-1">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="search-reports"
+              type="search"
+              aria-label="Search reports by recipient email or subject"
+              placeholder="Search by email or subject..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger
+              aria-label="Filter by delivery status"
+              className="w-full sm:w-52"
+            >
+              <Filter
+                className="mr-2 h-4 w-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <SelectValue placeholder="Filter by status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="DELIVERED">Delivered</SelectItem>
+              <SelectItem value="SENT">Sent</SelectItem>
+              <SelectItem value="PENDING">Pending</SelectItem>
+              <SelectItem value="QUEUED">Queued</SelectItem>
+              <SelectItem value="FAILED">Failed</SelectItem>
+              <SelectItem value="BOUNCED">Bounced</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-[180px]">
-            <Filter className="mr-2 h-4 w-4" />
-            <SelectValue placeholder="Filter by status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
-            <SelectItem value="DELIVERED">Delivered</SelectItem>
-            <SelectItem value="SENT">Sent</SelectItem>
-            <SelectItem value="PENDING">Pending</SelectItem>
-            <SelectItem value="QUEUED">Queued</SelectItem>
-            <SelectItem value="FAILED">Failed</SelectItem>
-            <SelectItem value="BOUNCED">Bounced</SelectItem>
-          </SelectContent>
-        </Select>
+
+        {!isLoading && !logsError && (
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {totalCount.toLocaleString()}{' '}
+            {totalCount === 1 ? 'record' : 'records'}
+          </p>
+        )}
       </div>
 
-      {/* Logs Table */}
-      <Card>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="p-8 text-center">
-              <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-              <p className="mt-2 text-muted-foreground">Loading logs...</p>
-            </div>
-          ) : logs.length === 0 ? (
-            <div className="p-8 text-center">
-              <Mail className="mx-auto h-12 w-12 text-muted-foreground/50" />
-              <h3 className="mt-4 font-semibold">No delivery logs found</h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {searchQuery || statusFilter !== 'all' 
-                  ? 'Try adjusting your filters'
-                  : 'Email delivery logs will appear here'}
-              </p>
-            </div>
-          ) : (
-            <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Recipient</TableHead>
-                    <TableHead className="hidden md:table-cell">Subject</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="hidden lg:table-cell">Sent At</TableHead>
-                    <TableHead className="hidden xl:table-cell">Opens</TableHead>
-                    <TableHead className="hidden xl:table-cell">Clicks</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {logs.map((log) => (
-                    <TableRow key={log.id}>
-                      <TableCell>
-                        <div className="font-medium truncate max-w-[200px]">{log.recipient_email}</div>
-                        <div className="text-xs text-muted-foreground md:hidden truncate">
-                          {log.subject}
-                        </div>
-                      </TableCell>
-                      <TableCell className="hidden md:table-cell">
-                        <div className="truncate max-w-[300px]">{log.subject}</div>
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge domain="delivery_log" status={log.delivery_status} />
-                      </TableCell>
-                      <TableCell className="hidden lg:table-cell">
-                        <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                          <Calendar className="h-3 w-3" />
-                          {formatDate(log.sent_at)}
-                        </div>
-                      </TableCell>
-                      <TableCell className="hidden xl:table-cell">
-                        <span className="font-medium">{log.open_count}</span>
-                      </TableCell>
-                      <TableCell className="hidden xl:table-cell">
-                        <span className="font-medium">{log.click_count}</span>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => fetchLogDetail(log.id)}>
-                              <Eye className="mr-2 h-4 w-4" />
-                              View Details
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            {(log.delivery_status === 'FAILED' || log.delivery_status === 'BOUNCED') && (
-                              <DropdownMenuItem 
-                                onClick={() => handleResend(log.id)}
-                                disabled={isSubmitting}
-                              >
-                                <RefreshCw className="mr-2 h-4 w-4" />
-                                Resend Email
-                              </DropdownMenuItem>
-                            )}
-                            <DropdownMenuItem onClick={() => openForwardModal(log)}>
-                              <Forward className="mr-2 h-4 w-4" />
-                              Forward Email
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between border-t px-4 py-3">
-                  <div className="text-sm text-muted-foreground">
-                    Showing {((currentPage - 1) * pageSize) + 1} to {Math.min(currentPage * pageSize, totalCount)} of {totalCount} logs
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                      disabled={currentPage === 1}
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                      Previous
-                    </Button>
-                    <div className="flex items-center gap-1">
-                      {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                        let pageNum;
-                        if (totalPages <= 5) {
-                          pageNum = i + 1;
-                        } else if (currentPage <= 3) {
-                          pageNum = i + 1;
-                        } else if (currentPage >= totalPages - 2) {
-                          pageNum = totalPages - 4 + i;
-                        } else {
-                          pageNum = currentPage - 2 + i;
-                        }
-                        return (
-                          <Button
-                            key={pageNum}
-                            variant={currentPage === pageNum ? "default" : "outline"}
-                            size="sm"
-                            onClick={() => setCurrentPage(pageNum)}
-                            className="h-8 w-8 p-0"
-                          >
-                            {pageNum}
-                          </Button>
-                        );
-                      })}
+      {/* Reports Table */}
+      {isLoading ? (
+        <LoadingState label="Loading reports…" />
+      ) : logsError ? (
+        <ErrorState
+          message={logsError}
+          onRetry={() => fetchLogs(currentPage)}
+        />
+      ) : logs.length === 0 ? (
+        <EmptyState
+          icon={Mail}
+          title={
+            searchQuery || statusFilter !== 'all'
+              ? 'No matching delivery records'
+              : 'No delivery reports yet'
+          }
+          description={
+            searchQuery || statusFilter !== 'all'
+              ? 'Try clearing your search or selecting a different delivery status.'
+              : 'Delivery reports will appear here after you send an email campaign.'
+          }
+        />
+      ) : (
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Recipient</TableHead>
+                <TableHead className="hidden md:table-cell">Subject</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="hidden lg:table-cell">Sent at</TableHead>
+                <TableHead className="hidden xl:table-cell text-right">
+                  Opens
+                </TableHead>
+                <TableHead className="hidden xl:table-cell text-right">
+                  Clicks
+                </TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {logs.map((log) => (
+                <TableRow key={log.id}>
+                  <TableCell className="min-w-0">
+                    <div className="max-w-[220px] truncate font-medium text-foreground">
+                      {log.recipient_email}
                     </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                      disabled={currentPage === totalPages}
-                    >
-                      Next
-                      <ChevronRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
+                    <div className="max-w-[220px] truncate text-sm text-muted-foreground md:hidden">
+                      {log.subject}
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    <div className="max-w-[300px] truncate text-foreground">
+                      {log.subject}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge
+                      domain="delivery_log"
+                      status={log.delivery_status}
+                    />
+                  </TableCell>
+                  <TableCell className="hidden lg:table-cell">
+                    <div className="flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
+                      <Calendar
+                        className="h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{formatDate(log.sent_at)}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden xl:table-cell text-right font-medium tabular-nums">
+                    {log.open_count.toLocaleString()}
+                  </TableCell>
+                  <TableCell className="hidden xl:table-cell text-right font-medium tabular-nums">
+                    {log.click_count.toLocaleString()}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => fetchLogDetail(log.id)}
+                      >
+                        <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Details</span>
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`More actions for ${log.recipient_email}`}
+                            title="More actions"
+                          >
+                            <MoreHorizontal
+                              className="h-4 w-4"
+                              aria-hidden="true"
+                            />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onClick={() => fetchLogDetail(log.id)}
+                          >
+                            <Eye className="mr-2 h-4 w-4" aria-hidden="true" />
+                            <span>View details</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          {(log.delivery_status === 'FAILED' ||
+                            log.delivery_status === 'BOUNCED') && (
+                            <DropdownMenuItem
+                              onClick={() => handleResend(log.id)}
+                              disabled={isSubmitting}
+                            >
+                              <RefreshCw
+                                className="mr-2 h-4 w-4"
+                                aria-hidden="true"
+                              />
+                              <span>Resend email</span>
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuItem
+                            onClick={() => openForwardModal(log)}
+                          >
+                            <Forward
+                              className="mr-2 h-4 w-4"
+                              aria-hidden="true"
+                            />
+                            <span>Forward email</span>
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
 
-      {/* Log Detail Modal */}
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex flex-col gap-3 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="text-sm text-muted-foreground tabular-nums">
+                Showing {((currentPage - 1) * pageSize + 1).toLocaleString()} to{' '}
+                {Math.min(currentPage * pageSize, totalCount).toLocaleString()}{' '}
+                of {totalCount.toLocaleString()} records
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                >
+                  <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Previous</span>
+                </Button>
+                <div className="flex flex-wrap items-center gap-1">
+                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                    let pageNum: number;
+                    if (totalPages <= 5) {
+                      pageNum = i + 1;
+                    } else if (currentPage <= 3) {
+                      pageNum = i + 1;
+                    } else if (currentPage >= totalPages - 2) {
+                      pageNum = totalPages - 4 + i;
+                    } else {
+                      pageNum = currentPage - 2 + i;
+                    }
+                    return (
+                      <Button
+                        key={pageNum}
+                        variant={
+                          currentPage === pageNum ? 'default' : 'outline'
+                        }
+                        size="sm"
+                        onClick={() => setCurrentPage(pageNum)}
+                        aria-label={`Page ${pageNum}`}
+                        aria-current={
+                          currentPage === pageNum ? 'page' : undefined
+                        }
+                        className="min-w-10 px-3 tabular-nums"
+                      >
+                        {pageNum}
+                      </Button>
+                    );
+                  })}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }
+                  disabled={currentPage === totalPages}
+                >
+                  <span>Next</span>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Delivery Detail Modal */}
       <Dialog open={isDetailModalOpen} onOpenChange={setIsDetailModalOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Email Delivery Details</DialogTitle>
+            <DialogTitle>Email delivery details</DialogTitle>
             <DialogDescription>
-              Complete information about this email delivery
+              Full status timeline and tracking information for this email.
             </DialogDescription>
           </DialogHeader>
-          
+
           {selectedLog && (
             <div className="space-y-6">
               {/* Status Badge */}
-              <div className="flex items-center gap-2">
-                <StatusBadge domain="delivery_log" status={selectedLog.delivery_status} />
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge
+                  domain="delivery_log"
+                  status={selectedLog.delivery_status}
+                />
                 {selectedLog.trigger_type && (
                   <Badge variant="outline">{selectedLog.trigger_type}</Badge>
                 )}
               </div>
 
               {/* Basic Info */}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <Label className="text-muted-foreground">Recipient</Label>
-                  <p className="font-medium">{selectedLog.recipient_email}</p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-muted-foreground">
+                    Recipient
+                  </p>
+                  <p className="mt-0.5 font-medium text-foreground break-all">
+                    {selectedLog.recipient_email}
+                  </p>
                 </div>
-                <div>
-                  <Label className="text-muted-foreground">Sender</Label>
-                  <p className="font-medium">{selectedLog.sender_email || '-'}</p>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-muted-foreground">
+                    Sender
+                  </p>
+                  <p className="mt-0.5 font-medium text-foreground break-all">
+                    {selectedLog.sender_email || '—'}
+                  </p>
                 </div>
-                <div className="sm:col-span-2">
-                  <Label className="text-muted-foreground">Subject</Label>
-                  <p className="font-medium">{selectedLog.subject}</p>
+                <div className="min-w-0 sm:col-span-2">
+                  <p className="text-sm font-semibold text-muted-foreground">
+                    Subject
+                  </p>
+                  <p className="mt-0.5 font-medium text-foreground break-words">
+                    {selectedLog.subject}
+                  </p>
                 </div>
               </div>
 
               {/* Timeline */}
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-lg border p-3">
-                  <div className="text-xs text-muted-foreground">Sent At</div>
-                  <div className="text-sm font-medium">{formatDate(selectedLog.sent_at)}</div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-lg border border-border p-3">
+                  <div className="text-sm text-muted-foreground">Sent at</div>
+                  <div className="mt-1 text-sm font-semibold text-foreground tabular-nums">
+                    {formatDate(selectedLog.sent_at)}
+                  </div>
                 </div>
-                <div className="rounded-lg border p-3">
-                  <div className="text-xs text-muted-foreground">Delivered At</div>
-                  <div className="text-sm font-medium">{formatDate(selectedLog.delivered_at)}</div>
+                <div className="rounded-lg border border-border p-3">
+                  <div className="text-sm text-muted-foreground">
+                    Delivered at
+                  </div>
+                  <div className="mt-1 text-sm font-semibold text-foreground tabular-nums">
+                    {formatDate(selectedLog.delivered_at)}
+                  </div>
                 </div>
-                <div className="rounded-lg border p-3">
-                  <div className="text-xs text-muted-foreground">Opened At</div>
-                  <div className="text-sm font-medium">{formatDate(selectedLog.opened_at)}</div>
+                <div className="rounded-lg border border-border p-3">
+                  <div className="text-sm text-muted-foreground">Opened at</div>
+                  <div className="mt-1 text-sm font-semibold text-foreground tabular-nums">
+                    {formatDate(selectedLog.opened_at)}
+                  </div>
                 </div>
-                <div className="rounded-lg border p-3">
-                  <div className="text-xs text-muted-foreground">Clicked At</div>
-                  <div className="text-sm font-medium">{formatDate(selectedLog.clicked_at)}</div>
+                <div className="rounded-lg border border-border p-3">
+                  <div className="text-sm text-muted-foreground">
+                    Clicked at
+                  </div>
+                  <div className="mt-1 text-sm font-semibold text-foreground tabular-nums">
+                    {formatDate(selectedLog.clicked_at)}
+                  </div>
                 </div>
               </div>
 
               {/* Engagement Stats */}
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div className="rounded-lg bg-purple-50 dark:bg-purple-950 p-4">
-                  <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">{selectedLog.open_count}</div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="rounded-lg border border-info/30 bg-info/10 p-4">
+                  <div className="text-2xl font-bold text-info tabular-nums">
+                    {selectedLog.open_count.toLocaleString()}
+                  </div>
                   <div className="text-sm text-muted-foreground">Opens</div>
                 </div>
-                <div className="rounded-lg bg-indigo-50 dark:bg-indigo-950 p-4">
-                  <div className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">{selectedLog.click_count}</div>
+                <div className="rounded-lg border border-primary/30 bg-primary/10 p-4">
+                  <div className="text-2xl font-bold text-primary tabular-nums">
+                    {selectedLog.click_count.toLocaleString()}
+                  </div>
                   <div className="text-sm text-muted-foreground">Clicks</div>
                 </div>
-                <div className="rounded-lg bg-gray-50 dark:bg-gray-900 p-4">
-                  <div className="text-sm font-medium">{selectedLog.provider_name || 'Unknown'}</div>
+                <div className="rounded-lg border border-border bg-muted/50 p-4">
+                  <div className="text-base font-semibold text-foreground break-words">
+                    {selectedLog.provider_name || 'Unknown'}
+                  </div>
                   <div className="text-sm text-muted-foreground">Provider</div>
                 </div>
               </div>
 
               {/* Error Info */}
               {(selectedLog.error_message || selectedLog.bounce_reason) && (
-                <div className="rounded-lg border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950 p-4">
-                  <div className="font-medium text-red-600">Error Information</div>
+                <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 space-y-1.5">
+                  <div className="font-semibold text-destructive">
+                    Delivery error details
+                  </div>
                   {selectedLog.bounce_type && (
-                    <p className="text-sm mt-1"><strong>Bounce Type:</strong> {selectedLog.bounce_type}</p>
+                    <p className="text-sm text-foreground break-words">
+                      <strong>Bounce type:</strong> {selectedLog.bounce_type}
+                    </p>
                   )}
                   {selectedLog.bounce_reason && (
-                    <p className="text-sm mt-1"><strong>Bounce Reason:</strong> {selectedLog.bounce_reason}</p>
+                    <p className="text-sm text-foreground break-words">
+                      <strong>Bounce reason:</strong>{' '}
+                      {selectedLog.bounce_reason}
+                    </p>
                   )}
                   {selectedLog.error_message && (
-                    <p className="text-sm mt-1"><strong>Error:</strong> {selectedLog.error_message}</p>
+                    <p className="text-sm text-foreground break-words">
+                      <strong>Error:</strong> {selectedLog.error_message}
+                    </p>
                   )}
                 </div>
               )}
@@ -775,34 +885,49 @@ export default function DeliveryLogsPage() {
               {/* Email Body Preview */}
               {selectedLog.email_template_body && (
                 <div>
-                  <Label className="text-muted-foreground">Email Preview</Label>
-                  <div 
-                    className="mt-2 rounded-lg border p-4 max-h-[300px] overflow-auto bg-white dark:bg-gray-950"
-                    dangerouslySetInnerHTML={{ __html: selectedLog.email_template_body }}
+                  <p className="text-sm font-semibold text-muted-foreground">
+                    Email preview
+                  </p>
+                  <div
+                    className="mt-2 max-h-[300px] overflow-auto rounded-lg border border-border bg-background p-4 text-foreground"
+                    dangerouslySetInnerHTML={{
+                      __html: selectedLog.email_template_body,
+                    }}
                   />
                 </div>
               )}
             </div>
           )}
 
-          <DialogFooter className="gap-2 sm:gap-0">
-            {selectedLog && (selectedLog.delivery_status === 'FAILED' || selectedLog.delivery_status === 'BOUNCED') && (
-              <Button 
-                variant="outline" 
-                onClick={() => handleResend(selectedLog.id)}
-                disabled={isSubmitting}
-              >
-                <RefreshCw className="mr-2 h-4 w-4" />
-                Resend Email
-              </Button>
-            )}
+          <DialogFooter>
+            {selectedLog &&
+              (selectedLog.delivery_status === 'FAILED' ||
+                selectedLog.delivery_status === 'BOUNCED') && (
+                <Button
+                  variant="outline"
+                  onClick={() => handleResend(selectedLog.id)}
+                  disabled={isSubmitting}
+                >
+                  <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Resend email</span>
+                </Button>
+              )}
             {selectedLog && (
-              <Button variant="outline" onClick={() => { setIsDetailModalOpen(false); openForwardModal(selectedLog); }}>
-                <Forward className="mr-2 h-4 w-4" />
-                Forward Email
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setIsDetailModalOpen(false);
+                  openForwardModal(selectedLog);
+                }}
+              >
+                <Forward className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Forward email</span>
               </Button>
             )}
-            <Button variant="secondary" onClick={() => setIsDetailModalOpen(false)}>
+            <Button
+              variant="secondary"
+              onClick={() => setIsDetailModalOpen(false)}
+            >
               Close
             </Button>
           </DialogFooter>
@@ -813,25 +938,26 @@ export default function DeliveryLogsPage() {
       <Dialog open={isForwardModalOpen} onOpenChange={setIsForwardModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Forward Email</DialogTitle>
+            <DialogTitle>Forward email</DialogTitle>
             <DialogDescription>
-              Forward this email to a different recipient
+              Send a copy of this email to another recipient.
             </DialogDescription>
           </DialogHeader>
-          
+
           {selectedLog && (
-            <div className="space-y-4">
-              <div className="rounded-lg bg-muted p-3">
-                <div className="text-sm">
-                  <strong>Original Recipient:</strong> {selectedLog.recipient_email}
+            <div className="space-y-4 py-2">
+              <div className="rounded-lg border border-border bg-muted/50 p-3 space-y-1">
+                <div className="text-sm text-foreground break-all">
+                  <strong>Original recipient:</strong>{' '}
+                  {selectedLog.recipient_email}
                 </div>
-                <div className="text-sm mt-1">
+                <div className="text-sm text-foreground break-words">
                   <strong>Subject:</strong> {selectedLog.subject}
                 </div>
               </div>
-              
+
               <div className="space-y-2">
-                <Label htmlFor="forward-email">New Recipient Email *</Label>
+                <Label htmlFor="forward-email">New recipient email *</Label>
                 <Input
                   id="forward-email"
                   type="email"
@@ -840,7 +966,7 @@ export default function DeliveryLogsPage() {
                   onChange={(e) => setForwardEmail(e.target.value)}
                 />
               </div>
-              
+
               <div className="space-y-2">
                 <Label htmlFor="forward-reason">Reason (optional)</Label>
                 <Textarea
@@ -855,14 +981,17 @@ export default function DeliveryLogsPage() {
           )}
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsForwardModalOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setIsForwardModalOpen(false)}
+            >
               Cancel
             </Button>
-            <Button 
-              onClick={handleForward} 
+            <Button
+              onClick={handleForward}
               disabled={!forwardEmail || isSubmitting}
             >
-              {isSubmitting ? 'Forwarding...' : 'Forward Email'}
+              {isSubmitting ? 'Forwarding…' : 'Forward email'}
             </Button>
           </DialogFooter>
         </DialogContent>
