@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Sign In — EmailCampaign',
-  description: 'Sign in to your EmailCampaign dashboard to manage organizations, email campaigns, contacts, and delivery analytics.',
+  title: 'Sign in',
+  description: 'Sign in to your EmailCampaign account to manage email campaigns, contacts, templates, and delivery reports.',
   alternates: {
     canonical: '/login',
   },

@@ -6,6 +6,7 @@ import { MobileBottomNav } from '@/components/dashboard/mobile-bottom-nav';
 import { AssistantPanel } from '@/components/dashboard/AssistantPanel';
 import { SkipLink } from '@/components/skip-link';
 import { LoadingState } from '@/components/ui/loading-state';
+import { BrandLogo } from '@/components/brand-logo';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -26,8 +27,9 @@ export default function DashboardLayout({
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <LoadingState label="Opening your workspace…" />
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-6">
+        <BrandLogo size={44} wordmarkClassName="text-xl" priority />
+        <LoadingState label="Opening your workspace…" className="min-h-0 py-2" />
       </div>
     );
   }

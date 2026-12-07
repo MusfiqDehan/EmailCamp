@@ -22,7 +22,7 @@ import {
 } from '@/components/docs/docs-ui';
 
 export const metadata: Metadata = {
-  title: 'Documentation — EmailCampaign',
+  title: 'Help and guides',
   description:
     'Everything your organization needs to self-onboard on EmailCampaign: connect a provider, verify a custom sending domain, create sender addresses, import contacts, build templates and launch tracked campaigns.',
   keywords: [

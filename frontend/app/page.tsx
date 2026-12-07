@@ -19,11 +19,20 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { TextSizeControl } from '@/components/ui/text-size-control';
 import { SiteNav } from '@/components/landing/site-nav';
 import { DashboardPreview } from '@/components/landing/dashboard-preview';
+import {
+  PostalDeliveryFlowSvg,
+  ReadabilityPreviewSvg,
+  StepComposeSvg,
+  StepContactsSvg,
+  StepDeliverSvg,
+} from '@/components/landing/postal-svg-animations';
 import { PricingSection } from '@/components/landing/pricing-section';
 import { FaqAccordion } from '@/components/landing/faq-accordion';
 
 export const metadata: Metadata = {
-  title: 'EmailCampaign — Email campaigns that reach the inbox',
+  title: {
+    absolute: 'EmailCampaign — Email campaigns that reach the inbox',
+  },
   description:
     'Manage your contacts, write reusable email templates, send from your own verified domain, and read clear delivery reports.',
   alternates: {
@@ -176,6 +185,13 @@ export default function LandingPage() {
           </div>
         </section>
 
+        {/* Animated Postal Delivery Flow */}
+        <section className="pb-14 sm:pb-16 lg:pb-20" aria-label="How messages travel to the inbox">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <PostalDeliveryFlowSvg />
+          </div>
+        </section>
+
         {/* How it works */}
         <section
           id="how-it-works"
@@ -194,10 +210,10 @@ export default function LandingPage() {
             </div>
 
             <ol className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3 lg:gap-8">
-              {howItWorksSteps.map((step) => (
+              {howItWorksSteps.map((step, index) => (
                 <li
                   key={step.title}
-                  className="flex flex-col justify-between rounded-xl border border-border bg-background p-6 sm:p-7"
+                  className="flex flex-col justify-between gap-5 rounded-xl border border-border bg-background p-6 sm:p-7"
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between gap-2">
@@ -208,6 +224,11 @@ export default function LandingPage() {
                         className="h-6 w-6 shrink-0 text-muted-foreground"
                         aria-hidden="true"
                       />
+                    </div>
+                    <div>
+                      {index === 0 && <StepContactsSvg />}
+                      {index === 1 && <StepComposeSvg />}
+                      {index === 2 && <StepDeliverSvg />}
                     </div>
                     <h3 className="text-xl font-bold text-foreground">{step.title}</h3>
                     <p className="text-base leading-relaxed text-muted-foreground">
@@ -272,6 +293,9 @@ export default function LandingPage() {
                 EmailCampaign uses Braille Institute&apos;s Atkinson Hyperlegible typeface, large
                 buttons, and plain wording so anyone can send an update with confidence.
               </p>
+              <div className="pt-2">
+                <ReadabilityPreviewSvg />
+              </div>
               <div className="pt-2">
                 <Button asChild variant="outline" size="lg">
                   <Link href="/docs">Browse the setup guide</Link>
@@ -340,6 +364,10 @@ export default function LandingPage() {
               <div className="airmail-stripe w-full" aria-hidden="true" />
               <div className="flex flex-col gap-6 p-7 sm:p-10 lg:flex-row lg:items-center lg:justify-between lg:p-12">
                 <div className="max-w-xl space-y-3">
+                  <div className="inline-flex items-center gap-2.5 rounded-md bg-card/15 px-3 py-1.5">
+                    <BrandLogo size={26} showWordmark={false} />
+                    <span className="text-sm font-semibold">EmailCampaign</span>
+                  </div>
                   <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
                     Ready to send your next newsletter?
                   </h2>

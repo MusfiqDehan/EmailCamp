@@ -12,6 +12,7 @@ import {
   Package,
   Send,
   Server,
+  Settings,
   Shield,
   UserCircle,
   Users,
@@ -25,6 +26,12 @@ export type NavItem = {
   icon: LucideIcon;
   shortTitle?: string;
   description?: string;
+};
+
+export type NavGroup = {
+  id: string;
+  label: string;
+  items: NavItem[];
 };
 
 export const sidebarItems: NavItem[] = [
@@ -137,10 +144,10 @@ export const platformAdminItems: NavItem[] = [
     shortTitle: 'Orgs',
   },
   {
-    title: 'Shared templates',
-    href: '/dashboard/admin/templates',
-    icon: FileText,
-    shortTitle: 'Shared',
+    title: 'Plans',
+    href: '/dashboard/admin/packages',
+    icon: Package,
+    shortTitle: 'Plans',
   },
   {
     title: 'Approvals',
@@ -149,16 +156,95 @@ export const platformAdminItems: NavItem[] = [
     shortTitle: 'Approvals',
   },
   {
-    title: 'Plans',
-    href: '/dashboard/admin/packages',
-    icon: Package,
-    shortTitle: 'Plans',
+    title: 'Shared templates',
+    href: '/dashboard/admin/templates',
+    icon: FileText,
+    shortTitle: 'Shared',
   },
   {
     title: 'All domains',
     href: '/dashboard/admin/domains',
     icon: Globe,
     shortTitle: 'Domains',
+  },
+];
+
+/**
+ * Grouped tenant sidebar navigation:
+ * Organized around the natural email-sending workflow.
+ */
+export function getTenantNavGroups(isOrgAdmin: boolean): NavGroup[] {
+  const setupItems: NavItem[] = [
+    {
+      title: 'Sending domains',
+      href: '/dashboard/domains',
+      icon: Globe,
+    },
+    {
+      title: 'Sender emails',
+      href: '/dashboard/sender-emails',
+      icon: AtSign,
+    },
+    ...(isOrgAdmin ? orgAdminItems : []),
+    {
+      title: 'Settings',
+      href: '/dashboard/settings',
+      icon: Settings,
+    },
+  ];
+
+  return [
+    {
+      id: 'overview',
+      label: 'Overview',
+      items: [sidebarItems[0]],
+    },
+    {
+      id: 'email-marketing',
+      label: 'Campaigns & audience',
+      items: [sidebarItems[1], sidebarItems[2], sidebarItems[3]],
+    },
+    {
+      id: 'activity',
+      label: 'Responses & results',
+      items: [sidebarItems[4], sidebarItems[5]],
+    },
+    {
+      id: 'setup',
+      label: 'Sending & workspace',
+      items: setupItems,
+    },
+  ];
+}
+
+/**
+ * Grouped platform admin sidebar navigation:
+ * Separates tenant/billing management from moderation and infrastructure.
+ */
+export const adminNavGroups: NavGroup[] = [
+  {
+    id: 'platform-tenants',
+    label: 'Platform & tenants',
+    items: [
+      platformAdminItems[0], // Admin overview
+      platformAdminItems[1], // Organizations
+      platformAdminItems[2], // Plans
+    ],
+  },
+  {
+    id: 'platform-content',
+    label: 'Templates & approvals',
+    items: [
+      platformAdminItems[3], // Approvals
+      platformAdminItems[4], // Shared templates
+    ],
+  },
+  {
+    id: 'platform-deliverability',
+    label: 'Deliverability',
+    items: [
+      platformAdminItems[5], // All domains
+    ],
   },
 ];
 
@@ -177,7 +263,21 @@ export function isNavItemActive(pathname: string, href: string) {
   if (cleanHref === '/dashboard/admin') {
     return pathname === '/dashboard/admin';
   }
+  if (cleanHref === '/dashboard/settings') {
+    return isSettingsHubActive(pathname);
+  }
   return pathname === cleanHref || pathname.startsWith(`${cleanHref}/`);
+}
+
+export function isSettingsHubActive(pathname: string) {
+  const prefixes = [
+    '/dashboard/settings',
+    '/dashboard/notifications',
+    '/dashboard/profile',
+  ];
+  return prefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
 }
 
 export function isSettingsActive(pathname: string) {

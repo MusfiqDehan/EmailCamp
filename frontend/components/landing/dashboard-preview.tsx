@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckCircle2, Clock } from 'lucide-react';
+import { BrandLogo } from '@/components/brand-logo';
 
 export function DashboardPreview() {
   const sampleStats = [
@@ -31,8 +32,9 @@ export function DashboardPreview() {
       <div className="airmail-stripe w-full" aria-hidden="true" />
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-3 sm:px-5">
-        <span className="text-sm font-semibold text-foreground">
-          EmailCampaign · Overview
+        <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+          <BrandLogo size={22} showWordmark={false} />
+          <span>EmailCampaign · Overview</span>
         </span>
         <span className="rounded-md border border-border bg-card px-2.5 py-0.5 text-sm font-medium text-muted-foreground">
           Sample workspace

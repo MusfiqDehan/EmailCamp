@@ -3,9 +3,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, ChevronRight, Ellipsis, LogOut, Settings, X } from 'lucide-react';
+import {
+  BookOpen,
+  Briefcase,
+  ChevronRight,
+  Ellipsis,
+  LogOut,
+  Plus,
+  Shield,
+  X,
+} from 'lucide-react';
 import { useAuth, useOrgAdmin, usePlatformAdmin } from '@/contexts/AuthContext';
 import { BottomNavBar, BottomNavItem } from '@/components/ui/bottom-nav';
+import { BrandLogo } from '@/components/brand-logo';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -20,12 +30,12 @@ import { cn } from '@/config/utils';
 import { UpgradeDialog } from '@/components/dashboard/upgrade-dialog';
 import { fetchPackageCatalog, type PackageCatalog } from '@/services/packages';
 import {
+  adminNavGroups,
+  getTenantNavGroups,
   isNavItemActive,
   isSettingsActive,
   mobilePrimaryHrefs,
-  orgAdminItems,
   platformAdminItems,
-  settingsItems,
   sidebarItems,
   type NavItem,
 } from '@/components/dashboard/nav-config';
@@ -69,6 +79,7 @@ export function MobileBottomNav() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [catalog, setCatalog] = useState<PackageCatalog | null>(null);
+  const [sheetTabOverride, setSheetTabOverride] = useState<'tenant' | 'admin' | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,22 +99,25 @@ export function MobileBottomNav() {
     .map((href) => sidebarItems.find((item) => item.href === href))
     .filter((item): item is NavItem => Boolean(item));
 
-  const moreMainItems = sidebarItems.filter(
-    (item) => !(mobilePrimaryHrefs as readonly string[]).includes(item.href)
-  );
+  const tenantGroups = getTenantNavGroups(isOrgAdmin);
 
   const moreActive = useMemo(() => {
     if (isSettingsActive(pathname)) return true;
     const extraHrefs = [
-      ...moreMainItems.map((item) => item.href),
+      '/dashboard/templates',
+      '/dashboard/logs',
       ...(isPlatformAdmin ? platformAdminItems.map((item) => item.href) : []),
-      ...(isOrgAdmin ? orgAdminItems.map((item) => item.href) : []),
     ];
     return extraHrefs.some((href) => isNavItemActive(pathname, href));
-  }, [isOrgAdmin, isPlatformAdmin, moreMainItems, pathname]);
+  }, [isPlatformAdmin, pathname]);
 
-  const closeMore = () => setMoreOpen(false);
+  const closeMore = () => {
+    setMoreOpen(false);
+    setSheetTabOverride(null);
+  };
   const currentPlanName = catalog?.current_package?.name ?? 'Starter';
+  const defaultTab = pathname.startsWith('/dashboard/admin') ? 'admin' : 'tenant';
+  const showingAdmin = isPlatformAdmin && (sheetTabOverride ?? defaultTab) === 'admin';
 
   return (
     <>
@@ -134,15 +148,17 @@ export function MobileBottomNav() {
           <DialogPrimitive.Content
             id="dashboard-more-sheet"
             className={cn(
-              'fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] w-full flex-col rounded-t-xl border-t border-border bg-card text-card-foreground shadow-xl',
+              'fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-xl border-t border-border bg-card text-card-foreground shadow-xl',
               'pb-[env(safe-area-inset-bottom,0px)]'
             )}
           >
+            <div className="airmail-stripe w-full shrink-0" aria-hidden="true" />
             <DialogHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3 pr-4">
-              <div>
-                <DialogTitle>More</DialogTitle>
+              <div className="flex items-center gap-2.5">
+                <BrandLogo size={26} wordmarkClassName="text-base" />
+                <DialogTitle className="sr-only">Navigation menu</DialogTitle>
                 <DialogDescription className="sr-only">
-                  All pages, settings, and account options
+                  All workspace pages, settings, and platform administration options
                 </DialogDescription>
               </div>
               <DialogPrimitive.Close asChild>
@@ -154,56 +170,86 @@ export function MobileBottomNav() {
             </DialogHeader>
 
             <div className="space-y-5 overflow-y-auto px-4 py-4">
-              <div className="space-y-1">
-                <p className="px-3 text-sm font-semibold text-muted-foreground">More tools</p>
-                {moreMainItems.map((item) => (
-                  <MoreSheetRow
-                    key={item.href}
-                    item={item}
-                    active={isNavItemActive(pathname, item.href)}
-                    onNavigate={closeMore}
-                  />
-                ))}
-              </div>
-
-              <div className="space-y-1">
-                <p className="px-3 text-sm font-semibold text-muted-foreground">Settings</p>
-                <MoreSheetRow
-                  item={{ title: 'All settings', href: '/dashboard/settings', icon: Settings }}
-                  active={pathname === '/dashboard/settings'}
-                  onNavigate={closeMore}
-                />
-                {settingsItems.map((item) => (
-                  <MoreSheetRow
-                    key={item.href}
-                    item={item}
-                    active={isNavItemActive(pathname, item.href)}
-                    onNavigate={closeMore}
-                  />
-                ))}
-                {isOrgAdmin &&
-                  orgAdminItems.map((item) => (
-                    <MoreSheetRow
-                      key={item.href}
-                      item={item}
-                      active={isNavItemActive(pathname, item.href)}
-                      onNavigate={closeMore}
-                    />
-                  ))}
-              </div>
-
               {isPlatformAdmin && (
-                <div className="space-y-1">
-                  <p className="px-3 text-sm font-semibold text-muted-foreground">Platform admin</p>
-                  {platformAdminItems.map((item) => (
-                    <MoreSheetRow
-                      key={item.href}
-                      item={item}
-                      active={isNavItemActive(pathname, item.href)}
-                      onNavigate={closeMore}
-                    />
-                  ))}
+                <div
+                  role="group"
+                  aria-label="Workspace view"
+                  className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-background p-1"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={!showingAdmin}
+                    onClick={() => setSheetTabOverride('tenant')}
+                    className={cn(
+                      'flex min-h-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition-colors',
+                      !showingAdmin
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                    )}
+                  >
+                    <Briefcase className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Workspace</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={showingAdmin}
+                    onClick={() => setSheetTabOverride('admin')}
+                    className={cn(
+                      'flex min-h-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition-colors',
+                      showingAdmin
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                    )}
+                  >
+                    <Shield className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Admin</span>
+                  </button>
                 </div>
+              )}
+
+              {!showingAdmin ? (
+                <>
+                  <Button asChild size="lg" className="w-full justify-center gap-2">
+                    <Link href="/dashboard/campaigns/new" onClick={closeMore}>
+                      <Plus className="h-5 w-5 shrink-0" aria-hidden="true" />
+                      <span>New campaign</span>
+                    </Link>
+                  </Button>
+
+                  {tenantGroups.map((group) => (
+                    <div key={group.id} className="space-y-1">
+                      <p className="px-3 text-sm font-semibold text-muted-foreground">
+                        {group.label}
+                      </p>
+                      {group.items.map((item) => (
+                        <MoreSheetRow
+                          key={item.href}
+                          item={item}
+                          active={isNavItemActive(pathname, item.href)}
+                          onNavigate={closeMore}
+                        />
+                      ))}
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <>
+                  {adminNavGroups.map((group) => (
+                    <div key={group.id} className="space-y-1">
+                      <p className="px-3 text-sm font-semibold text-muted-foreground">
+                        {group.label}
+                      </p>
+                      {group.items.map((item) => (
+                        <MoreSheetRow
+                          key={item.href}
+                          item={item}
+                          active={isNavItemActive(pathname, item.href)}
+                          onNavigate={closeMore}
+                        />
+                      ))}
+                    </div>
+                  ))}
+                </>
               )}
 
               <div className="space-y-1 border-t border-border pt-4">
@@ -227,7 +273,7 @@ export function MobileBottomNav() {
                     }}
                     className="flex min-h-12 w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-base font-medium text-foreground transition-colors hover:bg-muted"
                   >
-                    <span>Your plan: {currentPlanName}</span>
+                    <span>Plan: {currentPlanName}</span>
                     <span className="font-semibold text-primary underline underline-offset-4">
                       See plans
                     </span>

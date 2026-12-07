@@ -46,8 +46,11 @@ export function AuthShell({
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-6 sm:py-16"
+        className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-6 sm:py-14"
       >
+        <div className="mb-6 flex justify-center">
+          <BrandLogo size={42} wordmarkClassName="text-xl" priority />
+        </div>
         <div className={cn('w-full', maxWidth === 'lg' ? 'max-w-xl' : 'max-w-md')}>
           {children}
         </div>

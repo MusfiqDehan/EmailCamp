@@ -197,6 +197,78 @@ button:disabled {
   );
 }
 
+/* Calm editorial SVG animations for public landing illustrations
+   (globally disabled under @media (prefers-reduced-motion: reduce) above) */
+@keyframes ec-dash-flow {
+  from { stroke-dashoffset: 48; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes ec-envelope-glide {
+  0% { transform: translate(0px, 0px); opacity: 0; }
+  12% { opacity: 1; }
+  50% { transform: translate(115px, -16px); opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translate(230px, 0px); opacity: 0; }
+}
+
+@keyframes ec-soft-bob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes ec-step-highlight {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+@keyframes ec-bar-breathe {
+  0%, 100% { transform: scaleY(0.88); }
+  50% { transform: scaleY(1); }
+}
+
+.ec-svg-dash {
+  animation: ec-dash-flow 2.8s linear infinite;
+}
+
+.ec-svg-glide {
+  animation: ec-envelope-glide 5.2s ease-in-out infinite;
+}
+
+.ec-svg-bob {
+  animation: ec-soft-bob 4s ease-in-out infinite;
+}
+
+.ec-svg-highlight-1 {
+  animation: ec-step-highlight 3.6s ease-in-out infinite;
+}
+
+.ec-svg-highlight-2 {
+  animation: ec-step-highlight 3.6s ease-in-out 1.2s infinite;
+}
+
+.ec-svg-highlight-3 {
+  animation: ec-step-highlight 3.6s ease-in-out 2.4s infinite;
+}
+
+.ec-svg-bar-1 {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: ec-bar-breathe 4s ease-in-out infinite;
+}
+
+.ec-svg-bar-2 {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: ec-bar-breathe 4s ease-in-out 0.7s infinite;
+}
+
+.ec-svg-bar-3 {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: ec-bar-breathe 4s ease-in-out 1.4s infinite;
+}
+
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
