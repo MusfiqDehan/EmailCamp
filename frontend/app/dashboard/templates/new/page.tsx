@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { PageHeader } from '@/components/ui/page-header';
 import type { AxiosError } from 'axios';
 import {
   Select,
@@ -20,7 +21,7 @@ import {
 } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { ArrowLeft, Sparkles, Loader2 } from 'lucide-react';
+import { Loader2, Save } from 'lucide-react';
 import Link from 'next/link';
 import Editor from '@/components/editor';
 
@@ -60,7 +61,14 @@ export default function NewTemplatePage() {
   const [aiAudience, setAiAudience] = useState('');
   const [aiCta, setAiCta] = useState('');
 
-  const { register, handleSubmit, setValue, watch, control, formState: { errors } } = useForm<TemplateFormValues>({
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    control,
+    formState: { errors },
+  } = useForm<TemplateFormValues>({
     resolver: zodResolver(templateSchema),
     defaultValues: {
       category: 'OTHER',
@@ -71,7 +79,7 @@ export default function NewTemplatePage() {
       description: '',
       tags: '',
       text_body: '',
-    }
+    },
   });
 
   const content = watch('content');
@@ -117,7 +125,12 @@ export default function NewTemplatePage() {
   const onSubmit = async (data: TemplateFormValues) => {
     setIsLoading(true);
     try {
-      const tagsArray = data.tags ? data.tags.split(',').map(tag => tag.trim()).filter(tag => tag !== '') : [];
+      const tagsArray = data.tags
+        ? data.tags
+            .split(',')
+            .map((tag) => tag.trim())
+            .filter((tag) => tag !== '')
+        : [];
 
       await api.post('/campaigns/templates/', {
         template_name: data.name,
@@ -141,44 +154,39 @@ export default function NewTemplatePage() {
   };
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
-      <div className="flex items-center gap-4">
-        <Link href="/dashboard/templates">
-          <Button variant="ghost" size="icon">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-        </Link>
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Create Template</h2>
-          <p className="text-muted-foreground">Design your email content.</p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader
+        title="Create template"
+        description="Design your email content."
+        backHref="/dashboard/templates"
+        backLabel="Back to templates"
+      />
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Template Details</CardTitle>
-              <CardDescription>Configure the basic details and content of your template.</CardDescription>
-            </div>
-          </div>
+          <CardTitle>Template details</CardTitle>
+          <CardDescription>
+            Configure the basic details and content of your template.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="name">Template Name</Label>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="name">Template name</Label>
                 <Input id="name" placeholder="e.g., Monthly Newsletter" {...register('name')} />
-                {errors.name && <p className="text-sm text-red-500">{errors.name.message}</p>}
+                {errors.name && (
+                  <p className="text-sm text-destructive">{errors.name.message}</p>
+                )}
               </div>
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <Label htmlFor="category">Category</Label>
                 <Controller
                   name="category"
                   control={control}
                   render={({ field }) => (
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <SelectTrigger>
+                      <SelectTrigger id="category">
                         <SelectValue placeholder="Select a category" />
                       </SelectTrigger>
                       <SelectContent>
@@ -194,20 +202,30 @@ export default function NewTemplatePage() {
               </div>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="subject">Default Subject</Label>
-                <Input id="subject" placeholder="e.g., Check out our latest news" {...register('subject')} />
-                {errors.subject && <p className="text-sm text-red-500">{errors.subject.message}</p>}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="subject">Default subject</Label>
+                <Input
+                  id="subject"
+                  placeholder="e.g., Check out our latest news"
+                  {...register('subject')}
+                />
+                {errors.subject && (
+                  <p className="text-sm text-destructive">{errors.subject.message}</p>
+                )}
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="preview_text">Preview Text</Label>
-                <Input id="preview_text" placeholder="Short preview text" {...register('preview_text')} />
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="preview_text">Preview text</Label>
+                <Input
+                  id="preview_text"
+                  placeholder="Short preview text"
+                  {...register('preview_text')}
+                />
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description">Internal Description</Label>
+              <Label htmlFor="description">Internal description</Label>
               <Textarea
                 id="description"
                 placeholder="What is this template for?"
@@ -217,16 +235,20 @@ export default function NewTemplatePage() {
 
             <div className="space-y-2">
               <Label htmlFor="tags">Tags (comma separated)</Label>
-              <Input id="tags" placeholder="marketing, newsletter, summer" {...register('tags')} />
+              <Input
+                id="tags"
+                placeholder="marketing, newsletter, summer"
+                {...register('tags')}
+              />
             </div>
 
-            <div className="space-y-2">
-              <div className="flex flex-col gap-3 rounded-xl border bg-muted/40 p-4 sm:flex-row sm:items-end sm:justify-between">
-                <div className="grid flex-1 gap-3 sm:grid-cols-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">AI tone</Label>
+            <div className="space-y-3">
+              <div className="flex flex-col gap-4 rounded-lg border border-border bg-muted/40 p-4 lg:flex-row lg:items-end lg:justify-between">
+                <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="min-w-0 space-y-2">
+                    <Label htmlFor="ai-tone">AI tone</Label>
                     <Select value={aiTone} onValueChange={setAiTone}>
-                      <SelectTrigger>
+                      <SelectTrigger id="ai-tone">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -239,17 +261,19 @@ export default function NewTemplatePage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Audience</Label>
+                  <div className="min-w-0 space-y-2">
+                    <Label htmlFor="ai-audience">Audience</Label>
                     <Input
+                      id="ai-audience"
                       placeholder="e.g. SaaS founders"
                       value={aiAudience}
                       onChange={(e) => setAiAudience(e.target.value)}
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">CTA text</Label>
+                  <div className="min-w-0 space-y-2">
+                    <Label htmlFor="ai-cta">Call to action text</Label>
                     <Input
+                      id="ai-cta"
                       placeholder="e.g. Start free trial"
                       value={aiCta}
                       onChange={(e) => setAiCta(e.target.value)}
@@ -259,30 +283,33 @@ export default function NewTemplatePage() {
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   onClick={handleGenerateAI}
                   disabled={isGenerating}
-                  className="gap-2 shrink-0"
+                  className="w-full shrink-0 lg:w-auto"
                 >
-                  {isGenerating ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-4 w-4 text-sky-500" />
+                  {isGenerating && (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   )}
-                  {isGenerating ? 'Generating...' : 'Generate with AI'}
+                  <span>{isGenerating ? 'Writing…' : 'Write with AI'}</span>
                 </Button>
               </div>
-              <Label>Email Content (HTML)</Label>
-              <Editor
-                value={content || ''}
-                onChange={(val) => setValue('content', val)}
-                placeholder="Start typing your email content..."
-              />
-              {errors.content && <p className="text-sm text-red-500">{errors.content.message}</p>}
+
+              <div className="space-y-2">
+                <Label htmlFor="email-content">Email content (HTML)</Label>
+                <Editor
+                  id="email-content"
+                  value={content || ''}
+                  onChange={(val) => setValue('content', val)}
+                  placeholder="Start typing your email content..."
+                />
+                {errors.content && (
+                  <p className="text-sm text-destructive">{errors.content.message}</p>
+                )}
+              </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="text_body">Plain Text Body (Fallback)</Label>
+              <Label htmlFor="text_body">Plain text body (fallback)</Label>
               <Textarea
                 id="text_body"
                 placeholder="Plain text version of your email..."
@@ -291,9 +318,19 @@ export default function NewTemplatePage() {
               />
             </div>
 
-            <Button type="submit" className="w-full bg-gradient-to-r from-primary to-purple-600 hover:opacity-90" disabled={isLoading}>
-              {isLoading ? 'Saving...' : 'Save Template'}
-            </Button>
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
+              <Button type="button" variant="outline" asChild className="w-full sm:w-auto">
+                <Link href="/dashboard/templates">Cancel</Link>
+              </Button>
+              <Button type="submit" disabled={isLoading} className="w-full sm:w-auto">
+                {isLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{isLoading ? 'Saving…' : 'Save template'}</span>
+              </Button>
+            </div>
           </form>
         </CardContent>
       </Card>

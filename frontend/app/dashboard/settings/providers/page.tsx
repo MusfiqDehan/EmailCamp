@@ -1,32 +1,35 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import api from '@/config/axios';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Plus, Trash2, CheckCircle, XCircle, RefreshCw, AlertTriangle, Edit2, Eye, Server } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Plus, Trash2, RefreshCw, Edit2, Eye, Server, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { EmptyState } from '@/components/ui/empty-state';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { getApiErrorMessage } from '@/config/api-error';
 
 interface Provider {
   id: string;
@@ -42,59 +45,67 @@ interface Provider {
   created_at: string;
 }
 
+const PROVIDER_TYPE_LABELS: Record<string, string> = {
+  SMTP: 'SMTP',
+  AWS_SES: 'Amazon SES',
+  SENDGRID: 'SendGrid',
+  BREVO: 'Brevo',
+};
+
 export default function ProvidersPage() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [providerToDelete, setProviderToDelete] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [providerToDelete, setProviderToDelete] = useState<Provider | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [checkingId, setCheckingId] = useState<string | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
-  const fetchProviders = async () => {
+  const fetchProviders = useCallback(async () => {
     setIsLoading(true);
+    setError(null);
     try {
       const response = await api.get('/campaigns/org/providers/');
       setProviders(response.data.data || []);
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      const message = getApiErrorMessage(err, 'Could not load your email providers. Check your connection and try again.');
+      setError(message);
       toast.error('Failed to fetch providers');
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchProviders();
-  }, []);
-
-  const handleDeleteClick = (id: string) => {
-    setProviderToDelete(id);
-    setDeleteDialogOpen(true);
-  };
+  }, [fetchProviders]);
 
   const handleDeleteConfirm = async () => {
     if (!providerToDelete) return;
+    setIsDeleting(true);
     try {
-      await api.delete(`/campaigns/org/providers/${providerToDelete}/`);
+      await api.delete(`/campaigns/org/providers/${providerToDelete.id}/`);
       toast.success('Provider deleted');
-      fetchProviders();
-    } catch (error) {
-      console.error(error);
-      toast.error('Failed to delete provider');
-    } finally {
-      setDeleteDialogOpen(false);
       setProviderToDelete(null);
+      fetchProviders();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to delete provider'));
+    } finally {
+      setIsDeleting(false);
     }
   };
 
   const handleHealthCheck = async (id: string) => {
+    setCheckingId(id);
     try {
       await api.post(`/campaigns/org/providers/${id}/health-check/`);
-      toast.success('Health check initiated');
-      fetchProviders();
-    } catch (error) {
-      console.error(error);
-      toast.error('Health check failed');
+      toast.success('Health check started');
+      await fetchProviders();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Health check failed'));
+    } finally {
+      setCheckingId(null);
     }
   };
 
@@ -106,182 +117,218 @@ export default function ProvidersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Email Providers"
-        description="Manage your email sending services."
+        title="Email providers"
+        description="Manage the services that deliver your email campaigns."
         actions={
-          <Link href="/dashboard/settings/providers/new">
-            <Button>
-              <Plus className="mr-2 h-4 w-4" /> Add Provider
-            </Button>
-          </Link>
+          <Button asChild>
+            <Link href="/dashboard/settings/providers/new">
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Add provider</span>
+            </Link>
+          </Button>
         }
       />
 
       {isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <Card key={i} className="animate-pulse">
-              <CardHeader>
-                <div className="h-5 w-36 rounded bg-muted" />
-                <div className="mt-2 h-4 w-24 rounded bg-muted" />
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="h-4 w-full rounded bg-muted" />
-                <div className="h-4 w-2/3 rounded bg-muted" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <LoadingState label="Loading email providers…" />
+      ) : error ? (
+        <ErrorState
+          title="We couldn't load email providers"
+          message={error}
+          onRetry={fetchProviders}
+        />
+      ) : providers.length === 0 ? (
+        <EmptyState
+          icon={Server}
+          title="No email providers configured"
+          description="Add an SMTP relay, Amazon SES, SendGrid, or Brevo integration to start sending campaigns."
+          action={
+            <Button asChild>
+              <Link href="/dashboard/settings/providers/new">
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Add provider</span>
+              </Link>
+            </Button>
+          }
+        />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {providers.map((provider) => (
-            <Card key={provider.id}>
-              <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
-                <div className="space-y-1">
-                  <CardTitle className="text-base font-medium">
-                    {provider.name}
-                    {provider.is_default && (
-                      <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                        Default
+        <div className="rounded-lg border border-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Provider</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Health</TableHead>
+                <TableHead>Sent today</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {providers.map((provider) => (
+                <TableRow key={provider.id}>
+                  <TableCell className="min-w-[180px]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-foreground break-words">
+                        {provider.name}
                       </span>
-                    )}
-                  </CardTitle>
-                  <CardDescription>{provider.provider_type}</CardDescription>
-                </div>
-                <div className="flex gap-1">
-                  <Button variant="ghost" size="icon" onClick={() => handleViewDetails(provider)} title="View Details">
-                    <Eye className="h-4 w-4" />
-                  </Button>
-                  <Link href={`/dashboard/settings/providers/${provider.id}/edit`}>
-                    <Button variant="ghost" size="icon" title="Edit Provider">
-                      <Edit2 className="h-4 w-4" />
-                    </Button>
-                  </Link>
-                  <Button variant="ghost" size="icon" onClick={() => handleHealthCheck(provider.id)} title="Refresh Health">
-                    <RefreshCw className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" className="text-destructive" onClick={() => handleDeleteClick(provider.id)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="mt-4 space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Status</span>
-                    <StatusBadge domain="provider_health" status={provider.health_status} />
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Sent Today</span>
-                    <span>{provider.emails_sent_today}</span>
-                  </div>
-                  {provider.health_details && (
-                    <div className="mt-2 rounded bg-muted p-2 text-xs text-muted-foreground line-clamp-2">
-                      {provider.health_details}
+                      {provider.is_default && (
+                        <Badge variant="default">Default</Badge>
+                      )}
+                      {!provider.is_active && (
+                        <Badge variant="secondary">Inactive</Badge>
+                      )}
                     </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-          {providers.length === 0 && (
-            <div className="col-span-full">
-              <EmptyState
-                icon={Server}
-                title="No email providers configured"
-                description="Add an SMTP relay, Amazon SES, SendGrid, or Brevo integration to start sending campaigns."
-                action={
-                  <Link href="/dashboard/settings/providers/new">
-                    <Button>
-                      <Plus className="mr-2 h-4 w-4" /> Add Provider
-                    </Button>
-                  </Link>
-                }
-              />
-            </div>
-          )}
+                    {provider.health_details && (
+                      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground break-words">
+                        {provider.health_details}
+                      </p>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {PROVIDER_TYPE_LABELS[provider.provider_type] ?? provider.provider_type}
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge domain="provider_health" status={provider.health_status} />
+                  </TableCell>
+                  <TableCell className="tabular-nums text-foreground">
+                    {provider.emails_sent_today.toLocaleString()}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleViewDetails(provider)}
+                        aria-label={`View details for ${provider.name}`}
+                        title="View details"
+                      >
+                        <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Details</span>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        asChild
+                        aria-label={`Edit ${provider.name}`}
+                        title="Edit provider"
+                      >
+                        <Link href={`/dashboard/settings/providers/${provider.id}/edit`}>
+                          <Edit2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>Edit</span>
+                        </Link>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleHealthCheck(provider.id)}
+                        disabled={checkingId === provider.id}
+                        aria-label={`Check health for ${provider.name}`}
+                        title="Check provider health"
+                      >
+                        {checkingId === provider.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>Check</span>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => setProviderToDelete(provider)}
+                        aria-label={`Delete ${provider.name}`}
+                        title="Delete provider"
+                      >
+                        <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Delete</span>
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       )}
 
       {/* Details Dialog */}
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Provider Details</DialogTitle>
+            <DialogTitle>Provider details</DialogTitle>
             <DialogDescription>
-              Full configuration and status for {selectedProvider?.name}
+              Configuration and health status for {selectedProvider?.name}.
             </DialogDescription>
           </DialogHeader>
           {selectedProvider && (
-            <div className="space-y-4 py-4">
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+                <div className="min-w-0 space-y-1">
                   <p className="text-muted-foreground">Type</p>
-                  <p className="font-medium">{selectedProvider.provider_type}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Status</p>
-                  <p className={`font-medium ${selectedProvider.health_status === 'HEALTHY' ? 'text-green-600' : 'text-red-600'}`}>
-                    {selectedProvider.health_status}
+                  <p className="font-medium text-foreground">
+                    {PROVIDER_TYPE_LABELS[selectedProvider.provider_type] ?? selectedProvider.provider_type}
                   </p>
                 </div>
-                <div>
+                <div className="min-w-0 space-y-1">
+                  <p className="text-muted-foreground">Status</p>
+                  <div>
+                    <StatusBadge domain="provider_health" status={selectedProvider.health_status} />
+                  </div>
+                </div>
+                <div className="min-w-0 space-y-1">
                   <p className="text-muted-foreground">Priority</p>
-                  <p className="font-medium">{selectedProvider.priority}</p>
+                  <p className="font-medium tabular-nums text-foreground">{selectedProvider.priority}</p>
                 </div>
-                <div>
-                  <p className="text-muted-foreground">Daily Limit</p>
-                  <p className="font-medium">{selectedProvider.max_emails_per_day}</p>
+                <div className="min-w-0 space-y-1">
+                  <p className="text-muted-foreground">Daily limit</p>
+                  <p className="font-medium tabular-nums text-foreground">
+                    {selectedProvider.max_emails_per_day.toLocaleString()}
+                  </p>
                 </div>
-                <div>
+                <div className="min-w-0 space-y-1">
                   <p className="text-muted-foreground">Active</p>
-                  <p className="font-medium">{selectedProvider.is_active ? 'Yes' : 'No'}</p>
+                  <p className="font-medium text-foreground">
+                    {selectedProvider.is_active ? 'Yes' : 'No'}
+                  </p>
                 </div>
-                <div>
-                  <p className="text-muted-foreground">Created At</p>
-                  <p className="font-medium">{new Date(selectedProvider.created_at).toLocaleDateString()}</p>
+                <div className="min-w-0 space-y-1">
+                  <p className="text-muted-foreground">Created</p>
+                  <p className="font-medium tabular-nums text-foreground">
+                    {new Date(selectedProvider.created_at).toLocaleDateString()}
+                  </p>
                 </div>
               </div>
               {selectedProvider.health_details && (
-                <div className="space-y-1">
-                  <p className="text-sm text-muted-foreground">Health Details</p>
-                  <div className="rounded-md bg-muted p-3 text-xs font-mono">
+                <div className="space-y-2">
+                  <p className="text-sm font-semibold text-muted-foreground">Health details</p>
+                  <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-border bg-muted p-3 font-mono text-sm text-foreground">
                     {selectedProvider.health_details}
-                  </div>
+                  </pre>
                 </div>
               )}
             </div>
           )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDetailsOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
-                <AlertTriangle className="h-6 w-6 text-destructive" />
-              </div>
-              <div>
-                <AlertDialogTitle>Delete Provider</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Are you sure you want to delete this provider? This action cannot be undone.
-                </AlertDialogDescription>
-              </div>
-            </div>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="mt-4">
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleDeleteConfirm}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={Boolean(providerToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setProviderToDelete(null);
+        }}
+        title={`Delete ${providerToDelete?.name ?? 'provider'}?`}
+        description="This permanently removes the provider configuration. Any campaigns assigned to this provider will stop sending until you select another provider."
+        confirmLabel="Delete provider"
+        variant="destructive"
+        busy={isDeleting}
+        onConfirm={handleDeleteConfirm}
+      />
     </div>
   );
 }

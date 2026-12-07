@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Check, Loader2, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Check, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
 import {
   Dialog,
   DialogContent,
@@ -51,17 +53,38 @@ export function UpgradeDialog({
   const isOrgAdmin = useOrgAdmin();
   const [upgradingId, setUpgradingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadCatalog = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await fetchPackageCatalog();
+      onCatalogChange(data);
+    } catch (err) {
+      const message = getApiErrorMessage(err, 'Could not load available plans. Check your connection and try again.');
+      setError(message);
+      toast.error(message);
+    } finally {
+      setLoading(false);
+    }
+  }, [onCatalogChange]);
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
     setLoading(true);
+    setError(null);
     fetchPackageCatalog()
       .then((data) => {
         if (!cancelled) onCatalogChange(data);
       })
       .catch((err) => {
-        if (!cancelled) toast.error(getApiErrorMessage(err, 'Failed to load packages'));
+        if (!cancelled) {
+          const message = getApiErrorMessage(err, 'Could not load available plans. Check your connection and try again.');
+          setError(message);
+          toast.error(message);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -103,45 +126,50 @@ export function UpgradeDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary" />
-            Upgrade your plan
-          </DialogTitle>
+          <DialogTitle>Upgrade your plan</DialogTitle>
           <DialogDescription>
-            You are currently on <span className="font-medium text-foreground">{currentName}</span>.
-            Choose a higher-tier package to unlock more sending volume and features.
+            You are currently on <span className="font-semibold text-foreground">{currentName}</span>.
+            Choose a higher-tier plan to unlock more sending volume and features.
           </DialogDescription>
         </DialogHeader>
 
         {loading ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
+          <LoadingState label="Loading available plans…" className="min-h-[12rem]" />
+        ) : error ? (
+          <ErrorState
+            title="We couldn't load available plans"
+            message={error}
+            onRetry={loadCatalog}
+          />
         ) : packages.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            No higher-tier packages are available to upgrade to right now.
+          <p className="py-8 text-center text-base text-muted-foreground">
+            No higher-tier plans are available to upgrade to right now.
           </p>
         ) : (
-          <div className="grid max-h-[65vh] gap-4 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid max-h-[65vh] grid-cols-1 gap-4 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
             {packages.map((pkg) => {
               const features = FEATURE_FLAGS.filter((f) => pkg[f.key]);
               const isBusy = upgradingId === pkg.id;
               return (
                 <div
                   key={pkg.id}
-                  className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-sm"
+                  className="flex min-w-0 flex-col rounded-lg border border-border bg-card p-4"
                 >
-                  <div className="mb-3 flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-base font-semibold">{pkg.display_name}</h3>
-                      <p className="text-xs text-muted-foreground">{pkg.name}</p>
+                  <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="text-lg font-semibold text-foreground break-words">
+                        {pkg.display_name}
+                      </h3>
+                      <p className="text-sm text-muted-foreground break-words">{pkg.name}</p>
                     </div>
-                    <Badge variant="purple">Upgrade</Badge>
+                    <Badge variant="default">Upgrade</Badge>
                   </div>
                   {pkg.description ? (
-                    <p className="mb-3 text-xs text-muted-foreground">{pkg.description}</p>
+                    <p className="mb-3 text-sm text-muted-foreground break-words">
+                      {pkg.description}
+                    </p>
                   ) : null}
-                  <ul className="mb-4 space-y-1 text-xs text-muted-foreground">
+                  <ul className="mb-4 space-y-1.5 text-sm tabular-nums text-muted-foreground">
                     <li>{formatLimit(pkg.contacts_limit)} contacts</li>
                     <li>{formatLimit(pkg.campaigns_per_month)} campaigns / month</li>
                     <li>{formatLimit(pkg.emails_per_day)} emails / day</li>
@@ -150,11 +178,11 @@ export function UpgradeDialog({
                     <li>{formatLimit(pkg.max_sender_emails)} sender emails</li>
                   </ul>
                   {features.length > 0 && (
-                    <ul className="mb-4 space-y-1.5 text-xs">
+                    <ul className="mb-4 space-y-2 text-sm text-foreground">
                       {features.map((f) => (
-                        <li key={f.key} className="flex items-center gap-1.5">
-                          <Check className="h-3.5 w-3.5 text-primary" />
-                          {f.label}
+                        <li key={f.key} className="flex items-start gap-2">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                          <span>{f.label}</span>
                         </li>
                       ))}
                     </ul>
@@ -164,8 +192,8 @@ export function UpgradeDialog({
                     disabled={!!upgradingId || !isOrgAdmin}
                     onClick={() => handleUpgrade(pkg)}
                   >
-                    {isBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {isOrgAdmin ? `Upgrade to ${pkg.display_name}` : 'Admin required'}
+                    {isBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                    <span>{isOrgAdmin ? `Upgrade to ${pkg.display_name}` : 'Admin required'}</span>
                   </Button>
                 </div>
               );

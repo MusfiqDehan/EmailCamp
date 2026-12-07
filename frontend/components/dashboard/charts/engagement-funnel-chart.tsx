@@ -33,35 +33,37 @@ export function EngagementFunnelChart({ sent, delivered, opened, clicked }: Enga
   ].map((row) => ({ ...row, percentOfSent: sent > 0 ? Math.round((row.value / sent) * 1000) / 10 : 0 }));
 
   return (
-    <ResponsiveContainer width="100%" height={220}>
-      <BarChart data={stages} layout="vertical" margin={{ top: 4, right: 32, left: 8, bottom: 4 }} barCategoryGap="24%">
-        <XAxis type="number" hide />
-        <YAxis
-          type="category"
-          dataKey="stage"
-          tick={chartAxisTick}
-          tickLine={false}
-          axisLine={false}
-          width={72}
-        />
-        <Tooltip
-          {...chartTooltipStyle}
-          formatter={(value, _name, item) => [
-            `${Number(value).toLocaleString()} (${(item.payload as { percentOfSent: number }).percentOfSent}% of sent)`,
-            (item.payload as { stage: string }).stage,
-          ]}
-        />
-        <Bar dataKey="value" radius={[0, 6, 6, 0]} maxBarSize={28}>
-          {stages.map((row) => (
-            <Cell key={row.stage} fill={row.color} />
-          ))}
-          <LabelList
-            dataKey="value"
-            position="right"
-            style={{ fill: 'hsl(var(--foreground))', fontSize: 12, fontWeight: 600 }}
+    <div className="min-w-0 w-full">
+      <ResponsiveContainer width="100%" height={220}>
+        <BarChart data={stages} layout="vertical" margin={{ top: 4, right: 48, left: 8, bottom: 4 }} barCategoryGap="24%">
+          <XAxis type="number" hide />
+          <YAxis
+            type="category"
+            dataKey="stage"
+            tick={chartAxisTick}
+            tickLine={false}
+            axisLine={false}
+            width={84}
           />
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
+          <Tooltip
+            {...chartTooltipStyle}
+            formatter={(value, _name, item) => [
+              `${Number(value).toLocaleString()} (${(item.payload as { percentOfSent: number }).percentOfSent}% of sent)`,
+              (item.payload as { stage: string }).stage,
+            ]}
+          />
+          <Bar dataKey="value" radius={[0, 6, 6, 0]} maxBarSize={28}>
+            {stages.map((row) => (
+              <Cell key={row.stage} fill={row.color} />
+            ))}
+            <LabelList
+              dataKey="value"
+              position="right"
+              style={{ fill: 'hsl(var(--foreground))', fontSize: 14, fontWeight: 600 }}
+            />
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
   );
 }

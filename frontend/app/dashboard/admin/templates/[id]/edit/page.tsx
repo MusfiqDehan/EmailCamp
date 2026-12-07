@@ -1,19 +1,30 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { Loader2, ArrowLeft, Save, Sparkles } from 'lucide-react';
+import { Loader2, Save } from 'lucide-react';
 import { toast } from 'sonner';
-
 import api from '@/config/axios';
+import { getApiErrorMessage } from '@/config/api-error';
 import { TEMPLATE_CATEGORIES } from '@/config/constants';
+import { formatVersion } from '@/config/template-utils';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
+import { PageHeader } from '@/components/ui/page-header';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { StatusBadge } from '@/components/ui/status-badge';
 import {
   Select,
   SelectContent,
@@ -21,7 +32,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { getCategoryInfo, getApprovalStatusInfo, formatVersion } from '@/config/template-utils';
 
 interface TemplateFormState {
   name: string;
@@ -58,6 +68,7 @@ export default function EditTemplatePage() {
   const templateId = params.id as string;
 
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [templateData, setTemplateData] = useState<TemplateData | null>(null);
@@ -71,36 +82,39 @@ export default function EditTemplatePage() {
     body_text: '',
   });
 
-  // Fetch template data
-  useEffect(() => {
-    const fetchTemplate = async () => {
-      setIsLoading(true);
-      try {
-        const response = await api.get(`/campaigns/admin/templates/${templateId}/`);
-        const template = response.data.data;
-        setTemplateData(template);
-        setFormState({
-          name: template.template_name || '',
-          subject: template.email_subject || '',
-          category: template.category?.toLowerCase() || DEFAULT_CATEGORY,
-          preview_text: template.preview_text || '',
-          description: template.description || '',
-          body_html: template.email_body || '',
-          body_text: template.text_body || '',
-        });
-      } catch (error) {
-        console.error(error);
-        toast.error('Failed to fetch template');
-        router.push('/dashboard/admin/templates');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    if (templateId) {
-      fetchTemplate();
+  const fetchTemplate = useCallback(async () => {
+    if (!templateId) return;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await api.get(`/campaigns/admin/templates/${templateId}/`);
+      const template = response.data.data;
+      setTemplateData(template);
+      setFormState({
+        name: template.template_name || '',
+        subject: template.email_subject || '',
+        category: template.category?.toLowerCase() || DEFAULT_CATEGORY,
+        preview_text: template.preview_text || '',
+        description: template.description || '',
+        body_html: template.email_body || '',
+        body_text: template.text_body || '',
+      });
+    } catch (err) {
+      console.error(err);
+      setError(
+        getApiErrorMessage(
+          err,
+          'Unable to load this template. Try again or return to shared templates.'
+        )
+      );
+    } finally {
+      setIsLoading(false);
     }
-  }, [templateId, router]);
+  }, [templateId]);
+
+  useEffect(() => {
+    fetchTemplate();
+  }, [fetchTemplate]);
 
   const isFormValid = useMemo(() => {
     return (
@@ -116,7 +130,7 @@ export default function EditTemplatePage() {
 
   const handleGenerateAI = async () => {
     if (!formState.name || !formState.subject) {
-      toast.error('Please enter Template Name and Subject first');
+      toast.error('Please enter a template name and email subject first');
       return;
     }
 
@@ -133,10 +147,10 @@ export default function EditTemplatePage() {
       if (text_body) handleChange('body_text', text_body);
       if (description) handleChange('description', description);
 
-      toast.success('AI content generated successfully');
-    } catch (error: any) {
-      console.error(error);
-      toast.error(error?.response?.data?.error || 'Failed to generate AI content');
+      toast.success('Draft content written with AI');
+    } catch (err: unknown) {
+      console.error(err);
+      toast.error(getApiErrorMessage(err, 'Failed to write content with AI'));
     } finally {
       setIsGenerating(false);
     }
@@ -163,191 +177,205 @@ export default function EditTemplatePage() {
 
       await api.patch(`/campaigns/admin/templates/${templateId}/`, payload);
 
-      toast.success('Template updated successfully.');
+      toast.success('Template updated.');
       router.push('/dashboard/admin/templates');
       router.refresh();
-    } catch (error: any) {
-      console.error(error);
-      const detail = error?.response?.data?.detail;
-      toast.error(detail ?? 'Failed to update template');
+    } catch (err: unknown) {
+      console.error(err);
+      toast.error(getApiErrorMessage(err, 'Failed to update template'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="p-6">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center">
-            <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto" />
-            <p className="mt-4 text-muted-foreground">Loading template...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground flex items-center gap-2">
-            <ArrowLeft className="h-4 w-4" />
-            <Link href="/dashboard/admin/templates" className="hover:underline">
-              Back to Templates
-            </Link>
-          </p>
-          <h1 className="text-3xl font-bold mt-2">Edit Template</h1>
-          <p className="text-muted-foreground">
-            Update the content and metadata for this template.
-          </p>
-        </div>
-        {templateData && (
-          <div className="flex items-center gap-2">
-            <Badge variant={templateData.is_global ? "default" : "secondary"}>
-              {templateData.is_global ? "Global" : "Organization"}
-            </Badge>
-            <Badge variant="outline">{formatVersion(templateData.version)}</Badge>
-            <Badge className={getApprovalStatusInfo(templateData.approval_status).color}>
-              {getApprovalStatusInfo(templateData.approval_status).label}
-            </Badge>
-          </div>
-        )}
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Template Details</CardTitle>
-          <CardDescription>
-            {templateData && `Last updated: ${new Date(templateData.updated_at).toLocaleDateString()}`}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className="space-y-6" onSubmit={handleSubmit}>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <Label htmlFor="name">Template Name *</Label>
-                <Input
-                  id="name"
-                  value={formState.name}
-                  onChange={(event) => handleChange('name', event.target.value)}
-                  placeholder="Onboarding Welcome"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="subject">Email Subject *</Label>
-                <Input
-                  id="subject"
-                  value={formState.subject}
-                  onChange={(event) => handleChange('subject', event.target.value)}
-                  placeholder="Welcome to the platform"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="category">Category *</Label>
-                <Select
-                  value={formState.category}
-                  onValueChange={(value) => handleChange('category', value)}
-                >
-                  <SelectTrigger id="category">
-                    <SelectValue placeholder="Select category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TEMPLATE_CATEGORIES.map((category) => (
-                      <SelectItem key={category.value} value={category.value}>
-                        <span className="mr-2">{category.icon}</span>
-                        {category.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="preview_text">Preview Text</Label>
-                <Input
-                  id="preview_text"
-                  value={formState.preview_text}
-                  onChange={(event) => handleChange('preview_text', event.target.value)}
-                  placeholder="Short summary displayed in email clients"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                rows={2}
-                value={formState.description}
-                onChange={(event) => handleChange('description', event.target.value)}
-                placeholder="Internal description for this template"
+    <div className="space-y-6">
+      <PageHeader
+        title="Edit template"
+        description="Update the content and details for this template."
+        backHref="/dashboard/admin/templates"
+        backLabel="Back to shared templates"
+        badge={
+          templateData ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={templateData.is_global ? 'default' : 'secondary'}>
+                {templateData.is_global ? 'Shared' : 'Organization'}
+              </Badge>
+              <Badge variant="outline" className="tabular-nums">
+                {formatVersion(templateData.version)}
+              </Badge>
+              <StatusBadge
+                domain="template_approval"
+                status={templateData.approval_status}
               />
             </div>
+          ) : undefined
+        }
+      />
 
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="body_html">HTML Body *</Label>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleGenerateAI}
-                  disabled={isGenerating || !formState.name || !formState.subject}
-                  className="gap-2"
-                >
-                  {isGenerating ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+      {isLoading ? (
+        <LoadingState label="Loading template…" />
+      ) : error ? (
+        <ErrorState
+          title="Could not load template"
+          message={error}
+          onRetry={fetchTemplate}
+        />
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>Template details</CardTitle>
+            {templateData && (
+              <CardDescription>
+                Last updated:{' '}
+                {new Date(templateData.updated_at).toLocaleDateString()}
+              </CardDescription>
+            )}
+          </CardHeader>
+          <CardContent>
+            <form className="space-y-6" onSubmit={handleSubmit}>
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Template name *</Label>
+                  <Input
+                    id="name"
+                    value={formState.name}
+                    onChange={(event) =>
+                      handleChange('name', event.target.value)
+                    }
+                    placeholder="Onboarding welcome"
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="subject">Email subject *</Label>
+                  <Input
+                    id="subject"
+                    value={formState.subject}
+                    onChange={(event) =>
+                      handleChange('subject', event.target.value)
+                    }
+                    placeholder="Welcome to the platform"
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="category">Category *</Label>
+                  <Select
+                    value={formState.category}
+                    onValueChange={(value) => handleChange('category', value)}
+                  >
+                    <SelectTrigger id="category">
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TEMPLATE_CATEGORIES.map((category) => (
+                        <SelectItem key={category.value} value={category.value}>
+                          {category.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="preview_text">Preview text</Label>
+                  <Input
+                    id="preview_text"
+                    value={formState.preview_text}
+                    onChange={(event) =>
+                      handleChange('preview_text', event.target.value)
+                    }
+                    placeholder="Short summary shown in email inboxes"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="description">Description</Label>
+                <Textarea
+                  id="description"
+                  rows={2}
+                  value={formState.description}
+                  onChange={(event) =>
+                    handleChange('description', event.target.value)
+                  }
+                  placeholder="Internal description for this template"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <Label htmlFor="body_html">HTML body *</Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleGenerateAI}
+                    disabled={
+                      isGenerating || !formState.name || !formState.subject
+                    }
+                  >
+                    {isGenerating && (
+                      <Loader2
+                        className="h-4 w-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{isGenerating ? 'Writing…' : 'Write with AI'}</span>
+                  </Button>
+                </div>
+                <Textarea
+                  id="body_html"
+                  rows={12}
+                  value={formState.body_html}
+                  onChange={(event) =>
+                    handleChange('body_html', event.target.value)
+                  }
+                  placeholder="<h1>Hello {{ first_name }}</h1>"
+                  required
+                />
+                <p className="text-sm text-muted-foreground">
+                  Include merge tags using{' '}
+                  <code className="font-mono text-sm">
+                    {'{{ variable_name }}'}
+                  </code>{' '}
+                  syntax.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="body_text">Plain text body</Label>
+                <Textarea
+                  id="body_text"
+                  rows={6}
+                  value={formState.body_text}
+                  onChange={(event) =>
+                    handleChange('body_text', event.target.value)
+                  }
+                  placeholder="Hello {{ first_name }}, welcome aboard!"
+                />
+              </div>
+
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
+                <Button type="button" variant="outline" asChild>
+                  <Link href="/dashboard/admin/templates">Cancel</Link>
+                </Button>
+                <Button type="submit" disabled={!isFormValid || isSubmitting}>
+                  {isSubmitting ? (
+                    <Loader2
+                      className="h-4 w-4 animate-spin"
+                      aria-hidden="true"
+                    />
                   ) : (
-                    <Sparkles className="h-4 w-4 text-purple-500" />
+                    <Save className="h-4 w-4" aria-hidden="true" />
                   )}
-                  {isGenerating ? 'Generating...' : 'Generate with AI'}
+                  <span>{isSubmitting ? 'Saving…' : 'Save changes'}</span>
                 </Button>
               </div>
-              <Textarea
-                id="body_html"
-                rows={12}
-                value={formState.body_html}
-                onChange={(event) => handleChange('body_html', event.target.value)}
-                placeholder="<h1>Hello {{ first_name }}</h1>"
-                required
-              />
-              <p className="text-xs text-muted-foreground">
-                Include merge tags using the <span className="font-mono">{'{{ variable_name }}'}</span> syntax.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="body_text">Plain Text Body</Label>
-              <Textarea
-                id="body_text"
-                rows={6}
-                value={formState.body_text}
-                onChange={(event) => handleChange('body_text', event.target.value)}
-                placeholder="Hello {{ first_name }}, welcome aboard!"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-3">
-              <Button type="button" variant="outline" asChild>
-                <Link href="/dashboard/admin/templates">Cancel</Link>
-              </Button>
-              <Button type="submit" disabled={!isFormValid || isSubmitting}>
-                {isSubmitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    <Save className="h-4 w-4 mr-2" />
-                    Save Changes
-                  </>
-                )}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+            </form>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

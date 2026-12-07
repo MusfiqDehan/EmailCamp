@@ -7,12 +7,11 @@ import {
   Trash2,
   RefreshCw,
   Copy,
-  CheckCircle2,
   AlertTriangle,
   Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -34,6 +33,9 @@ import {
 import { toast } from 'sonner';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { PageHeader } from '@/components/ui/page-header';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { EmptyState } from '@/components/ui/empty-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   DnsRecord,
@@ -46,38 +48,99 @@ import {
 } from '@/services/domains';
 import { getApiErrorMessage } from '@/config/api-error';
 
-function DnsRecordsTable({ records }: { records: DnsRecord[] }) {
-  const copy = (value: string) => {
+function DnsRecordsList({ records }: { records: DnsRecord[] }) {
+  const copy = (value: string, label = 'Record') => {
     navigator.clipboard.writeText(value);
-    toast.success('Copied to clipboard');
+    toast.success(`${label} copied to clipboard`);
   };
+
+  if (records.length === 0) {
+    return (
+      <p className="py-4 text-sm text-muted-foreground">
+        No DNS records are required for this domain yet.
+      </p>
+    );
+  }
+
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Type</TableHead>
-          <TableHead>Name / Host</TableHead>
-          <TableHead>Value</TableHead>
-          <TableHead>Purpose</TableHead>
-          <TableHead />
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {records.map((record, i) => (
-          <TableRow key={i}>
-            <TableCell className="font-mono">{record.type}</TableCell>
-            <TableCell className="font-mono text-xs break-all max-w-[220px]">{record.name}</TableCell>
-            <TableCell className="font-mono text-xs break-all max-w-[260px]">{record.value}</TableCell>
-            <TableCell className="text-xs text-muted-foreground">{record.purpose}</TableCell>
-            <TableCell>
-              <Button variant="ghost" size="sm" onClick={() => copy(`${record.name} ${record.type} ${record.value}`)}>
-                <Copy className="h-4 w-4" />
-              </Button>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <div className="space-y-4">
+      {records.map((record, i) => (
+        <div
+          key={`${record.type}-${record.name}-${i}`}
+          className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <Badge variant="secondary" className="font-mono">
+                {record.type}
+              </Badge>
+              {record.purpose && (
+                <span className="text-sm text-muted-foreground break-words">
+                  {record.purpose}
+                </span>
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => copy(`${record.name} ${record.type} ${record.value}`, 'DNS record')}
+              aria-label={`Copy full ${record.type} DNS record`}
+              title="Copy full DNS record"
+            >
+              <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Copy all</span>
+            </Button>
+          </div>
+
+          <div className="space-y-2">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-muted-foreground">
+                  Name / Host
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => copy(record.name, 'Host name')}
+                  aria-label={`Copy host name for ${record.type} record`}
+                  title="Copy host name"
+                >
+                  <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Copy name</span>
+                </Button>
+              </div>
+              <code className="block w-full overflow-x-auto break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-sm text-foreground">
+                {record.name}
+              </code>
+            </div>
+
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-muted-foreground">
+                  Value
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => copy(record.value, 'Record value')}
+                  aria-label={`Copy value for ${record.type} record`}
+                  title="Copy record value"
+                >
+                  <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Copy value</span>
+                </Button>
+              </div>
+              <code className="block w-full overflow-x-auto break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-sm text-foreground">
+                {record.value}
+              </code>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -85,6 +148,7 @@ export default function DomainsPage() {
   const [domains, setDomains] = useState<SendingDomain[]>([]);
   const [limits, setLimits] = useState<DomainLimits | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [newDomain, setNewDomain] = useState('');
   const [ownershipMode, setOwnershipMode] = useState<'PLATFORM' | 'ORG'>('PLATFORM');
@@ -96,11 +160,14 @@ export default function DomainsPage() {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const load = useCallback(async () => {
+    setError(null);
     try {
       const data = await fetchDomains();
       setDomains(data.domains);
       setLimits(data.limits);
-    } catch {
+    } catch (err: unknown) {
+      const message = getApiErrorMessage(err, 'Could not load your sending domains. Check your connection and try again.');
+      setError(message);
       toast.error('Failed to load domains');
     } finally {
       setLoading(false);
@@ -137,9 +204,9 @@ export default function DomainsPage() {
     try {
       const result = await verifyDomainNow(domain.id);
       if (result.verified) {
-        toast.success(`${domain.domain} is verified!`);
+        toast.success(`${domain.domain} is verified.`);
       } else {
-        toast.info('Not verified yet — DNS propagation can take up to 48h.');
+        toast.info('Not verified yet — DNS propagation can take up to 48 hours.');
       }
       await load();
     } catch (err: unknown) {
@@ -166,119 +233,149 @@ export default function DomainsPage() {
 
   const atLimit =
     limits?.max_domains != null && limits.used >= limits.max_domains;
+  const canAddDomain = Boolean(
+    limits?.feature_enabled && limits?.custom_domain_allowed && !atLimit
+  );
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Sending Domains"
+        title="Sending domains"
         description={
-          `Register your own domains to send and receive email from addresses you control.${
-            limits && limits.max_domains != null ? ` (${limits.used} of ${limits.max_domains} used)` : ''
+          `Register domains you control to send campaigns and receive replies.${
+            limits && limits.max_domains != null ? ` ${limits.used} of ${limits.max_domains} used.` : ''
           }`
         }
         actions={
-          <Button onClick={() => setAddOpen(true)} disabled={!limits?.feature_enabled || !limits?.custom_domain_allowed || atLimit}>
-            <Plus className="h-4 w-4 mr-2" /> Add domain
+          <Button onClick={() => setAddOpen(true)} disabled={!canAddDomain}>
+            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Add domain</span>
           </Button>
         }
       />
 
       {limits && !limits.feature_enabled && (
-        <Card className="border-yellow-300">
-          <CardContent className="py-4 flex items-center gap-2 text-sm">
-            <AlertTriangle className="h-4 w-4 text-yellow-500" />
-            The sending-domains feature is currently disabled for your organization. Contact support.
-          </CardContent>
-        </Card>
-      )}
-      {limits && limits.feature_enabled && !limits.custom_domain_allowed && (
-        <Card className="border-yellow-300">
-          <CardContent className="py-4 flex items-center gap-2 text-sm">
-            <AlertTriangle className="h-4 w-4 text-yellow-500" />
-            Your current package does not include custom sending domains. Upgrade to unlock this feature.
-          </CardContent>
-        </Card>
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+          <p>
+            Custom sending domains are currently disabled for your organization. Contact support for help.
+          </p>
+        </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Your domains</CardTitle>
-          <CardDescription>
-            Verified domains can host as many sender addresses as your package allows.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin" />
-            </div>
-          ) : domains.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-6 text-center">
-              No domains yet. Add your first domain to start sending from your own addresses.
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Domain</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Mode</TableHead>
-                  <TableHead>Sender emails</TableHead>
-                  <TableHead>Actions</TableHead>
+      {limits && limits.feature_enabled && !limits.custom_domain_allowed && (
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+          <p>
+            Your current plan does not include custom sending domains. Upgrade your plan to unlock this feature.
+          </p>
+        </div>
+      )}
+
+      {loading ? (
+        <LoadingState label="Loading sending domains…" />
+      ) : error ? (
+        <ErrorState
+          title="We couldn't load sending domains"
+          message={error}
+          onRetry={load}
+        />
+      ) : domains.length === 0 ? (
+        <EmptyState
+          icon={Globe}
+          title="No sending domains yet"
+          description="Add a domain you own so you can verify it and send email campaigns from your own addresses."
+          action={
+            canAddDomain ? (
+              <Button onClick={() => setAddOpen(true)}>
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Add domain</span>
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <div className="rounded-lg border border-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Domain</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Mode</TableHead>
+                <TableHead>Sender emails</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {domains.map((domain) => (
+                <TableRow key={domain.id}>
+                  <TableCell className="min-w-[180px] font-medium text-foreground">
+                    <span className="break-all">{domain.domain}</span>
+                    {domain.verification_error && (
+                      <p className="mt-1 text-sm text-destructive break-words">
+                        {domain.verification_error}
+                      </p>
+                    )}
+                    {domain.status === 'SUSPENDED' && domain.suspension_reason && (
+                      <p className="mt-1 text-sm text-destructive break-words">
+                        {domain.suspension_reason}
+                      </p>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge domain="sending_domain" status={domain.status} />
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {domain.ownership_mode === 'PLATFORM' ? 'Platform-managed' : 'Own AWS account'}
+                  </TableCell>
+                  <TableCell className="tabular-nums text-foreground">
+                    {domain.sender_email_count}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <Button variant="outline" size="sm" onClick={() => setDnsDomain(domain)}>
+                        DNS records
+                      </Button>
+                      {domain.status !== 'VERIFIED' && domain.status !== 'SUSPENDED' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleVerify(domain)}
+                          disabled={verifyingId === domain.id}
+                        >
+                          {verifyingId === domain.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                          )}
+                          <span>Verify</span>
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => setDomainToDelete(domain)}
+                        aria-label={`Delete ${domain.domain}`}
+                        title={`Delete ${domain.domain}`}
+                      >
+                        <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Delete</span>
+                      </Button>
+                    </div>
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {domains.map((domain) => (
-                  <TableRow key={domain.id}>
-                    <TableCell className="font-medium">
-                      {domain.domain}
-                      {domain.verification_error && (
-                        <p className="text-xs text-red-500 mt-1">{domain.verification_error}</p>
-                      )}
-                      {domain.status === 'SUSPENDED' && domain.suspension_reason && (
-                        <p className="text-xs text-red-500 mt-1">{domain.suspension_reason}</p>
-                      )}
-                    </TableCell>
-                    <TableCell><StatusBadge domain="sending_domain" status={domain.status} /></TableCell>
-                    <TableCell className="text-sm">
-                      {domain.ownership_mode === 'PLATFORM' ? 'Platform-managed' : 'Own AWS account'}
-                    </TableCell>
-                    <TableCell>{domain.sender_email_count}</TableCell>
-                    <TableCell>
-                      <div className="flex gap-1">
-                        <Button variant="outline" size="sm" onClick={() => setDnsDomain(domain)}>
-                          DNS records
-                        </Button>
-                        {domain.status !== 'VERIFIED' && domain.status !== 'SUSPENDED' && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleVerify(domain)}
-                            disabled={verifyingId === domain.id}
-                          >
-                            {verifyingId === domain.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <RefreshCw className="h-4 w-4" />
-                            )}
-                            <span className="ml-1">Check</span>
-                          </Button>
-                        )}
-                        {domain.status === 'VERIFIED' && (
-                          <CheckCircle2 className="h-5 w-5 text-green-500 self-center ml-1" />
-                        )}
-                        <Button variant="ghost" size="sm" onClick={() => setDomainToDelete(domain)}>
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
       {/* Add domain dialog */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
@@ -286,11 +383,11 @@ export default function DomainsPage() {
           <DialogHeader>
             <DialogTitle>Add a sending domain</DialogTitle>
             <DialogDescription>
-              After registering, you&apos;ll get DNS records to add at your DNS provider.
+              After registering, you&apos;ll get DNS records to add at your domain provider.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
+            <div className="space-y-2">
               <Label htmlFor="domain">Domain</Label>
               <Input
                 id="domain"
@@ -300,9 +397,11 @@ export default function DomainsPage() {
               />
             </div>
             {limits?.org_owned_ses_allowed && (
-              <div className="space-y-2">
-                <Label>Where should the domain be verified?</Label>
-                <div className="flex gap-2">
+              <fieldset className="space-y-3">
+                <legend className="text-sm font-semibold text-foreground">
+                  Where should the domain be verified?
+                </legend>
+                <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     variant={ownershipMode === 'PLATFORM' ? 'default' : 'outline'}
@@ -321,7 +420,7 @@ export default function DomainsPage() {
                   </Button>
                 </div>
                 {ownershipMode === 'ORG' && (
-                  <div>
+                  <div className="space-y-2">
                     <Label htmlFor="provider">AWS SES provider ID</Label>
                     <Input
                       id="provider"
@@ -329,19 +428,21 @@ export default function DomainsPage() {
                       value={providerId}
                       onChange={(e) => setProviderId(e.target.value)}
                     />
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Note: receiving email is only supported for platform-managed domains.
+                    <p className="text-sm text-muted-foreground">
+                      Receiving replies is only supported for platform-managed domains.
                     </p>
                   </div>
                 )}
-              </div>
+              </fieldset>
             )}
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setAddOpen(false)}>
+              Cancel
+            </Button>
             <Button onClick={handleAdd} disabled={submitting || !newDomain.trim()}>
-              {submitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              Register domain
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>Register domain</span>
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -351,17 +452,21 @@ export default function DomainsPage() {
       <Dialog open={!!dnsDomain} onOpenChange={(open) => !open && setDnsDomain(null)}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>DNS records for {dnsDomain?.domain}</DialogTitle>
+            <DialogTitle className="break-all">
+              DNS records for {dnsDomain?.domain}
+            </DialogTitle>
             <DialogDescription>
               Add these records at your DNS provider. Verification usually completes within minutes
-              after propagation, and we re-check automatically every 10 minutes.
+              after propagation, and we check again automatically every 10 minutes.
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-[50vh] overflow-auto">
-            {dnsDomain && <DnsRecordsTable records={dnsDomain.dns_records} />}
+          <div className="max-h-[55vh] overflow-y-auto pr-1">
+            {dnsDomain && <DnsRecordsList records={dnsDomain.dns_records} />}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDnsDomain(null)}>Close</Button>
+            <Button variant="outline" onClick={() => setDnsDomain(null)}>
+              Close
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -372,8 +477,8 @@ export default function DomainsPage() {
           if (!open) setDomainToDelete(null);
         }}
         title={`Delete ${domainToDelete?.domain ?? 'domain'}?`}
-        description="Deleting this domain immediately disables all sender email addresses linked to it. Active campaigns using them will fail to launch."
-        confirmLabel="Delete Domain"
+        description="Deleting this domain removes it from your workspace and immediately disables every sender email address linked to it. Active campaigns using those addresses will fail to send."
+        confirmLabel="Delete domain"
         variant="destructive"
         busy={isDeleting}
         onConfirm={handleDeleteConfirm}

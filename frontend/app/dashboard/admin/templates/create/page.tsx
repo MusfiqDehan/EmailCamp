@@ -3,16 +3,17 @@
 import { FormEvent, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2, ArrowLeft, CheckCircle2, Sparkles } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-
 import api from '@/config/axios';
+import { getApiErrorMessage } from '@/config/api-error';
 import { TEMPLATE_CATEGORIES } from '@/config/constants';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { PageHeader } from '@/components/ui/page-header';
 import {
   Select,
   SelectContent,
@@ -53,16 +54,13 @@ export default function CreateTemplatePage() {
     );
   }, [formState]);
 
-  const handleChange = (
-    field: keyof TemplateFormState,
-    value: string
-  ) => {
+  const handleChange = (field: keyof TemplateFormState, value: string) => {
     setFormState((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleGenerateAI = async () => {
     if (!formState.name || !formState.subject) {
-      toast.error('Please enter Template Name and Subject first');
+      toast.error('Please enter a template name and email subject first');
       return;
     }
 
@@ -79,10 +77,10 @@ export default function CreateTemplatePage() {
       if (text_body) handleChange('body_text', text_body);
       if (description) handleChange('preview_description', description);
 
-      toast.success('AI content generated successfully');
-    } catch (error: any) {
-      console.error(error);
-      toast.error(error?.response?.data?.error || 'Failed to generate AI content');
+      toast.success('Draft content written with AI');
+    } catch (err: unknown) {
+      console.error(err);
+      toast.error(getApiErrorMessage(err, 'Failed to write content with AI'));
     } finally {
       setIsGenerating(false);
     }
@@ -112,59 +110,53 @@ export default function CreateTemplatePage() {
 
       await api.post('/campaigns/admin/templates/', payload);
 
-      toast.success('Template created as draft. It will be visible in Pending Approvals.');
+      toast.success(
+        'Template created as draft. You can review and approve it in Approvals.'
+      );
       router.push('/dashboard/admin/approvals');
       router.refresh();
-    } catch (error: any) {
-      console.error(error);
-      const detail = error?.response?.data?.detail;
-      toast.error(detail ?? 'Failed to create template');
+    } catch (err: unknown) {
+      console.error(err);
+      toast.error(getApiErrorMessage(err, 'Failed to create template'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground flex items-center gap-2">
-            <ArrowLeft className="h-4 w-4" />
-            <Link href="/dashboard/admin/templates" className="hover:underline">
-              Back to Templates
-            </Link>
-          </p>
-          <h1 className="text-3xl font-bold mt-2">Create Global Template</h1>
-          <p className="text-muted-foreground">
-            Define the content and metadata for a new global template.
-          </p>
-        </div>
-        <CheckCircle2 className="h-10 w-10 text-muted-foreground" />
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="New shared template"
+        description="Write the content and details for a new shared template draft."
+        backHref="/dashboard/admin/templates"
+        backLabel="Back to shared templates"
+      />
 
       <Card>
         <CardHeader>
-          <CardTitle>Template Details</CardTitle>
+          <CardTitle>Template details</CardTitle>
         </CardHeader>
         <CardContent>
           <form className="space-y-6" onSubmit={handleSubmit}>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="name">Template Name *</Label>
+                <Label htmlFor="name">Template name *</Label>
                 <Input
                   id="name"
                   value={formState.name}
                   onChange={(event) => handleChange('name', event.target.value)}
-                  placeholder="Onboarding Welcome"
+                  placeholder="Onboarding welcome"
                   required
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="subject">Email Subject *</Label>
+                <Label htmlFor="subject">Email subject *</Label>
                 <Input
                   id="subject"
                   value={formState.subject}
-                  onChange={(event) => handleChange('subject', event.target.value)}
+                  onChange={(event) =>
+                    handleChange('subject', event.target.value)
+                  }
                   placeholder="Welcome to the platform"
                   required
                 />
@@ -181,7 +173,6 @@ export default function CreateTemplatePage() {
                   <SelectContent>
                     {TEMPLATE_CATEGORIES.map((category) => (
                       <SelectItem key={category.value} value={category.value}>
-                        <span className="mr-2">{category.icon}</span>
                         {category.label}
                       </SelectItem>
                     ))}
@@ -189,71 +180,81 @@ export default function CreateTemplatePage() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="preview_description">Preview Description</Label>
+                <Label htmlFor="preview_description">Preview description</Label>
                 <Input
                   id="preview_description"
                   value={formState.preview_description}
                   onChange={(event) =>
                     handleChange('preview_description', event.target.value)
                   }
-                  placeholder="Short summary displayed in template list"
+                  placeholder="Short summary shown in the template list"
                 />
               </div>
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="body_html">HTML Body *</Label>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <Label htmlFor="body_html">HTML body *</Label>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={handleGenerateAI}
                   disabled={isGenerating || !formState.name || !formState.subject}
-                  className="gap-2"
                 >
-                  {isGenerating ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-4 w-4 text-purple-500" />
+                  {isGenerating && (
+                    <Loader2
+                      className="h-4 w-4 animate-spin"
+                      aria-hidden="true"
+                    />
                   )}
-                  {isGenerating ? 'Generating...' : 'Generate with AI'}
+                  <span>{isGenerating ? 'Writing…' : 'Write with AI'}</span>
                 </Button>
               </div>
               <Textarea
                 id="body_html"
                 rows={10}
                 value={formState.body_html}
-                onChange={(event) => handleChange('body_html', event.target.value)}
+                onChange={(event) =>
+                  handleChange('body_html', event.target.value)
+                }
                 placeholder="<h1>Hello {{ first_name }}</h1>"
                 required
               />
-              <p className="text-xs text-muted-foreground">
-                Include merge tags using the <span className="font-mono">{'{{ variable_name }}'}</span> syntax.
+              <p className="text-sm text-muted-foreground">
+                Include merge tags using{' '}
+                <code className="font-mono text-sm">
+                  {'{{ variable_name }}'}
+                </code>{' '}
+                syntax.
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="body_text">Plain Text Body</Label>
+              <Label htmlFor="body_text">Plain text body</Label>
               <Textarea
                 id="body_text"
                 rows={6}
                 value={formState.body_text}
-                onChange={(event) => handleChange('body_text', event.target.value)}
+                onChange={(event) =>
+                  handleChange('body_text', event.target.value)
+                }
                 placeholder="Hello {{ first_name }}, welcome aboard!"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3">
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
               <Button type="button" variant="outline" asChild>
                 <Link href="/dashboard/admin/templates">Cancel</Link>
               </Button>
               <Button type="submit" disabled={!isFormValid || isSubmitting}>
-                {isSubmitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  'Create Template'
+                {isSubmitting && (
+                  <Loader2
+                    className="h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
                 )}
+                <span>{isSubmitting ? 'Creating…' : 'Create template'}</span>
               </Button>
             </div>
           </form>

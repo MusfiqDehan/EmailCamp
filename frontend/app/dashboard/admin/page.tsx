@@ -1,9 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  Building2,
+  CheckSquare,
+  ChevronRight,
+  FileText,
+  Globe,
+  Package,
+  Users,
+} from 'lucide-react';
 import api from '@/config/axios';
+import { getApiErrorMessage } from '@/config/api-error';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Building2, FileText, Users, CheckSquare } from 'lucide-react';
+import { PageHeader } from '@/components/ui/page-header';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
 
 interface DashboardStats {
   total_organizations: number;
@@ -11,6 +24,39 @@ interface DashboardStats {
   total_template_usage: number;
   pending_approvals: number;
 }
+
+const QUICK_LINKS = [
+  {
+    href: '/dashboard/admin/templates',
+    title: 'Shared templates',
+    description: 'Create and manage templates available to organizations.',
+    icon: FileText,
+  },
+  {
+    href: '/dashboard/admin/approvals',
+    title: 'Approvals',
+    description: 'Review and approve or reject shared template submissions.',
+    icon: CheckSquare,
+  },
+  {
+    href: '/dashboard/admin/organizations',
+    title: 'Organizations',
+    description: 'View organizations and activate or deactivate accounts.',
+    icon: Building2,
+  },
+  {
+    href: '/dashboard/admin/packages',
+    title: 'Plans',
+    description: 'Configure sending limits and feature tiers for organizations.',
+    icon: Package,
+  },
+  {
+    href: '/dashboard/admin/domains',
+    title: 'All domains',
+    description: 'Monitor sending domains and suspend or reactivate sending.',
+    icon: Globe,
+  },
+];
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<DashboardStats>({
@@ -20,134 +66,139 @@ export default function AdminDashboardPage() {
     pending_approvals: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchStats = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await api.get('/campaigns/admin/templates/analytics/summary/');
+      setStats({
+        total_organizations: response.data?.data?.total_organizations ?? 0,
+        total_global_templates: response.data?.data?.total_global_templates ?? 0,
+        total_template_usage: response.data?.data?.total_template_usage ?? 0,
+        pending_approvals: response.data?.data?.pending_approvals ?? 0,
+      });
+    } catch (err) {
+      console.error(err);
+      setError(
+        getApiErrorMessage(
+          err,
+          'Unable to load platform summary metrics. Try again in a moment.'
+        )
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchStats = async () => {
-      setIsLoading(true);
-      try {
-        const response = await api.get('/campaigns/admin/templates/analytics/summary/');
-        setStats(response.data.data || {});
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     fetchStats();
-  }, []);
+  }, [fetchStats]);
 
   const statCards = [
     {
       title: 'Organizations',
       value: stats.total_organizations,
       icon: Building2,
-      color: 'text-purple-600 dark:text-purple-400',
-      bgColor: 'bg-purple-500/10',
     },
     {
-      title: 'Global Templates',
+      title: 'Shared templates',
       value: stats.total_global_templates,
       icon: FileText,
-      color: 'text-emerald-600 dark:text-emerald-400',
-      bgColor: 'bg-emerald-500/10',
     },
     {
-      title: 'Template Usage',
+      title: 'Template usage',
       value: stats.total_template_usage,
       icon: Users,
-      color: 'text-purple-600 dark:text-purple-400',
-      bgColor: 'bg-purple-500/10',
     },
     {
-      title: 'Pending Approvals',
+      title: 'Pending approvals',
       value: stats.pending_approvals,
       icon: CheckSquare,
-      color: 'text-amber-600 dark:text-amber-400',
-      bgColor: 'bg-amber-500/10',
     },
   ];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Platform Administration</h1>
-        <p className="text-muted-foreground">
-          Manage organizations, global templates, and approvals
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Admin overview"
+        description="Manage organizations, shared templates, approvals, plans, and sending domains."
+      />
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {statCards.map((stat) => (
-          <Card key={stat.title}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                {stat.title}
-              </CardTitle>
-              <div className={`p-2 rounded-lg ${stat.bgColor}`}>
-                <stat.icon className={`h-4 w-4 ${stat.color}`} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {isLoading ? (
-                  <div className="h-8 w-16 bg-muted animate-pulse rounded" />
-                ) : (
-                  stat.value?.toLocaleString() || 0
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {isLoading ? (
+        <LoadingState label="Loading admin overview…" />
+      ) : error ? (
+        <ErrorState
+          title="Could not load admin overview"
+          message={error}
+          onRetry={fetchStats}
+        />
+      ) : (
+        <>
+          <section aria-label="Platform summary" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {statCards.map((stat) => {
+              const Icon = stat.icon;
+              return (
+                <Card key={stat.title}>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-semibold text-muted-foreground">
+                      {stat.title}
+                    </CardTitle>
+                    <Icon
+                      className="h-5 w-5 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-2xl font-bold tabular-nums text-foreground">
+                      {(stat.value ?? 0).toLocaleString()}
+                    </p>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </section>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Quick Actions</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <a
-              href="/dashboard/admin/templates"
-              className="block p-3 rounded-lg hover:bg-accent transition-colors"
+          <section aria-labelledby="admin-quick-actions-heading" className="space-y-4">
+            <h2
+              id="admin-quick-actions-heading"
+              className="text-xl font-semibold text-foreground"
             >
-              <div className="font-medium">Manage Global Templates</div>
-              <div className="text-sm text-muted-foreground">
-                Create and manage platform-wide templates
-              </div>
-            </a>
-            <a
-              href="/dashboard/admin/approvals"
-              className="block p-3 rounded-lg hover:bg-accent transition-colors"
-            >
-              <div className="font-medium">Review Approvals</div>
-              <div className="text-sm text-muted-foreground">
-                Approve or reject template update requests
-              </div>
-            </a>
-            <a
-              href="/dashboard/admin/organizations"
-              className="block p-3 rounded-lg hover:bg-accent transition-colors"
-            >
-              <div className="font-medium">Manage Organizations</div>
-              <div className="text-sm text-muted-foreground">
-                View and configure organization settings
-              </div>
-            </a>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">
-              Activity tracking coming soon...
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+              Administration areas
+            </h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {QUICK_LINKS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="group flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-5 transition-colors hover:bg-muted focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2 text-base font-semibold text-foreground">
+                        <Icon
+                          className="h-5 w-5 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                        <span className="break-words">{item.title}</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {item.description}
+                      </p>
+                    </div>
+                    <ChevronRight
+                      className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }

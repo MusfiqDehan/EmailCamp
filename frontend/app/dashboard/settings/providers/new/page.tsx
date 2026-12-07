@@ -12,10 +12,10 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
+import { PageHeader } from '@/components/ui/page-header';
 import { toast } from 'sonner';
 import type { AxiosError } from 'axios';
-import { ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
+import { Loader2 } from 'lucide-react';
 
 const providerSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -70,7 +70,7 @@ export default function NewProviderPage() {
       region_name: '',
       configuration_set: '',
       api_key: '',
-    }
+    },
   });
 
   const onSubmit = async (data: ProviderFormValues) => {
@@ -109,14 +109,14 @@ export default function NewProviderPage() {
         };
       } else if (['SENDGRID', 'BREVO'].includes(data.provider_type)) {
         if (!data.api_key) {
-          toast.error('Please fill the API Key field');
+          toast.error('Please fill the API key field');
           setIsLoading(false);
           return;
         }
         config = {
           api_key: data.api_key,
-          from_email: data.from_email
-        }
+          from_email: data.from_email,
+        };
       }
 
       const payload = {
@@ -140,40 +140,37 @@ export default function NewProviderPage() {
     }
   };
 
-  const onInvalid = (errors: FieldErrors<ProviderFormValues>) => {
-    console.error('Validation Errors:', errors);
+  const onInvalid = (fieldErrors: FieldErrors<ProviderFormValues>) => {
+    console.error('Validation Errors:', fieldErrors);
     toast.error('Please check the form for errors');
   };
 
   return (
-    <div className="space-y-6 max-w-2xl mx-auto">
-      <div className="flex items-center gap-4">
-        <Link href="/dashboard/settings/providers">
-          <Button variant="ghost" size="icon">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-        </Link>
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Add Provider</h2>
-          <p className="text-muted-foreground">Configure a new email sending service.</p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-2xl space-y-6">
+      <PageHeader
+        title="Add email provider"
+        description="Configure a new email sending service."
+        backHref="/dashboard/settings/providers"
+        backLabel="Back to providers"
+      />
 
       <Card>
         <CardHeader>
-          <CardTitle>Provider Details</CardTitle>
-          <CardDescription>Enter the configuration details for your email provider.</CardDescription>
+          <CardTitle>Provider details</CardTitle>
+          <CardDescription>
+            Enter the credentials and sender information for your email provider.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
             <div className="space-y-2">
-              <Label htmlFor="name">Provider Name</Label>
-              <Input id="name" placeholder="e.g., Corporate Gmail" {...register('name')} />
-              {errors.name && <p className="text-sm text-red-500">{errors.name.message}</p>}
+              <Label htmlFor="name">Provider name</Label>
+              <Input id="name" placeholder="e.g., Corporate SMTP" {...register('name')} />
+              {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="provider_type">Provider Type</Label>
+              <Label htmlFor="provider_type">Provider type</Label>
               <Select
                 onValueChange={(val) => {
                   const typed = val as ProviderType;
@@ -182,7 +179,7 @@ export default function NewProviderPage() {
                 }}
                 defaultValue="SMTP"
               >
-                <SelectTrigger>
+                <SelectTrigger id="provider_type">
                   <SelectValue placeholder="Select provider type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -192,42 +189,56 @@ export default function NewProviderPage() {
                   <SelectItem value="BREVO">Brevo</SelectItem>
                 </SelectContent>
               </Select>
-              {errors.provider_type && <p className="text-sm text-red-500">{errors.provider_type.message}</p>}
+              {errors.provider_type && (
+                <p className="text-sm text-destructive">{errors.provider_type.message}</p>
+              )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="from_email">From Email</Label>
+              <Label htmlFor="from_email">From email</Label>
               <Input id="from_email" placeholder="sender@example.com" {...register('from_email')} />
-              {errors.from_email && <p className="text-sm text-red-500">{errors.from_email.message}</p>}
-              <p className="text-xs text-muted-foreground">The email address that will appear as the sender.</p>
+              {errors.from_email && (
+                <p className="text-sm text-destructive">{errors.from_email.message}</p>
+              )}
+              <p className="text-sm text-muted-foreground">
+                The email address that will appear as the sender.
+              </p>
             </div>
 
             {providerType === 'SMTP' && (
-              <div className="space-y-4 rounded-xl border p-4 bg-muted/50">
-                <h3 className="font-medium">SMTP Configuration</h3>
-                <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-4 rounded-lg border border-border bg-muted/40 p-4">
+                <h3 className="text-base font-semibold text-foreground">SMTP configuration</h3>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="smtp_server">SMTP Host</Label>
+                    <Label htmlFor="smtp_server">SMTP host</Label>
                     <Input id="smtp_server" placeholder="smtp.gmail.com" {...register('smtp_server')} />
-                    {errors.smtp_server && <p className="text-sm text-red-500">{errors.smtp_server.message}</p>}
+                    {errors.smtp_server && (
+                      <p className="text-sm text-destructive">{errors.smtp_server.message}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="smtp_port">Port</Label>
                     <Input id="smtp_port" placeholder="587" {...register('smtp_port')} />
-                    {errors.smtp_port && <p className="text-sm text-red-500">{errors.smtp_port.message}</p>}
+                    {errors.smtp_port && (
+                      <p className="text-sm text-destructive">{errors.smtp_port.message}</p>
+                    )}
                   </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="smtp_username">Username</Label>
                   <Input id="smtp_username" {...register('smtp_username')} />
-                  {errors.smtp_username && <p className="text-sm text-red-500">{errors.smtp_username.message}</p>}
+                  {errors.smtp_username && (
+                    <p className="text-sm text-destructive">{errors.smtp_username.message}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="smtp_password">Password</Label>
                   <Input id="smtp_password" type="password" {...register('smtp_password')} />
-                  {errors.smtp_password && <p className="text-sm text-red-500">{errors.smtp_password.message}</p>}
+                  {errors.smtp_password && (
+                    <p className="text-sm text-destructive">{errors.smtp_password.message}</p>
+                  )}
                 </div>
-                <div className="flex gap-6">
+                <div className="flex flex-wrap gap-6">
                   <div className="flex items-center space-x-2">
                     <Checkbox
                       id="use_tls"
@@ -248,51 +259,78 @@ export default function NewProviderPage() {
             )}
 
             {providerType === 'AWS_SES' && (
-              <div className="space-y-4 rounded-xl border p-4 bg-muted/50">
-                <h3 className="font-medium">AWS SES Configuration</h3>
+              <div className="space-y-4 rounded-lg border border-border bg-muted/40 p-4">
+                <h3 className="text-base font-semibold text-foreground">AWS SES configuration</h3>
                 <div className="space-y-2">
-                  <Label htmlFor="aws_access_key_id">Access Key ID</Label>
+                  <Label htmlFor="aws_access_key_id">Access key ID</Label>
                   <Input id="aws_access_key_id" {...register('aws_access_key_id')} />
-                  {errors.aws_access_key_id && <p className="text-sm text-red-500">{errors.aws_access_key_id.message}</p>}
+                  {errors.aws_access_key_id && (
+                    <p className="text-sm text-destructive">{errors.aws_access_key_id.message}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="aws_secret_access_key">Secret Access Key</Label>
+                  <Label htmlFor="aws_secret_access_key">Secret access key</Label>
                   <Input id="aws_secret_access_key" type="password" {...register('aws_secret_access_key')} />
-                  {errors.aws_secret_access_key && <p className="text-sm text-red-500">{errors.aws_secret_access_key.message}</p>}
+                  {errors.aws_secret_access_key && (
+                    <p className="text-sm text-destructive">{errors.aws_secret_access_key.message}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="aws_session_token">Session Token (Optional)</Label>
+                  <Label htmlFor="aws_session_token">Session token (optional)</Label>
                   <Input id="aws_session_token" type="password" {...register('aws_session_token')} />
-                  {errors.aws_session_token && <p className="text-sm text-red-500">{errors.aws_session_token.message}</p>}
+                  {errors.aws_session_token && (
+                    <p className="text-sm text-destructive">{errors.aws_session_token.message}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="region_name">Region</Label>
                   <Input id="region_name" placeholder="us-east-1" {...register('region_name')} />
-                  {errors.region_name && <p className="text-sm text-red-500">{errors.region_name.message}</p>}
+                  {errors.region_name && (
+                    <p className="text-sm text-destructive">{errors.region_name.message}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="configuration_set">Configuration Set (opens / bounces)</Label>
+                  <Label htmlFor="configuration_set">Configuration set (opens and bounces)</Label>
                   <Input id="configuration_set" placeholder="my-ses-config-set" {...register('configuration_set')} />
-                  <p className="text-xs text-muted-foreground">
-                    Optional but required for SES open/click/bounce events. SNS should POST to{' '}
-                    <code>/api/v1/campaigns/webhooks/ses/</code>.
+                  <p className="text-sm text-muted-foreground">
+                    Optional, but needed for SES open, click, and bounce tracking. Point SNS to{' '}
+                    <code className="break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-sm text-foreground">
+                      /api/v1/campaigns/webhooks/ses/
+                    </code>
+                    .
                   </p>
                 </div>
               </div>
             )}
 
             {['SENDGRID', 'BREVO'].includes(providerType) && (
-              <div className="space-y-4 rounded-xl border p-4 bg-muted/50">
-                <h3 className="font-medium">API Configuration</h3>
+              <div className="space-y-4 rounded-lg border border-border bg-muted/40 p-4">
+                <h3 className="text-base font-semibold text-foreground">API configuration</h3>
                 <div className="space-y-2">
-                  <Label htmlFor="api_key">API Key</Label>
+                  <Label htmlFor="api_key">API key</Label>
                   <Input id="api_key" type="password" {...register('api_key')} />
-                  {errors.api_key && <p className="text-sm text-red-500">{errors.api_key.message}</p>}
+                  {errors.api_key && (
+                    <p className="text-sm text-destructive">{errors.api_key.message}</p>
+                  )}
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {providerType === 'SENDGRID'
-                    ? 'Configure Event Webhook → /api/v1/campaigns/webhooks/sendgrid/ for opens, clicks, and bounces.'
-                    : 'Configure Brevo webhook → /api/v1/campaigns/webhooks/brevo/ for opens, clicks, and bounces.'}
+                <p className="text-sm text-muted-foreground">
+                  {providerType === 'SENDGRID' ? (
+                    <>
+                      Configure your SendGrid Event Webhook to{' '}
+                      <code className="break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-sm text-foreground">
+                        /api/v1/campaigns/webhooks/sendgrid/
+                      </code>{' '}
+                      for opens, clicks, and bounces.
+                    </>
+                  ) : (
+                    <>
+                      Configure your Brevo webhook to{' '}
+                      <code className="break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-sm text-foreground">
+                        /api/v1/campaigns/webhooks/brevo/
+                      </code>{' '}
+                      for opens, clicks, and bounces.
+                    </>
+                  )}
                 </p>
               </div>
             )}
@@ -315,8 +353,9 @@ export default function NewProviderPage() {
               </div>
             </div>
 
-            <Button type="submit" className="w-full bg-gradient-to-r from-primary to-purple-600 hover:opacity-90" disabled={isLoading}>
-              {isLoading ? 'Saving...' : 'Save Provider'}
+            <Button type="submit" className="w-full" disabled={isLoading}>
+              {isLoading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>{isLoading ? 'Saving…' : 'Save provider'}</span>
             </Button>
           </form>
         </CardContent>

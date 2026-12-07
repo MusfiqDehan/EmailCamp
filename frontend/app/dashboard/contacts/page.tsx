@@ -1,24 +1,24 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import type { AxiosError } from 'axios';
 import api from '@/config/axios';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { 
-  Plus, Users, Upload, Search, UserCheck, MoreHorizontal,
-  Edit, Trash2, Eye, AlertTriangle
-} from 'lucide-react';
-import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { PageHeader } from '@/components/ui/page-header';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { EmptyState } from '@/components/ui/empty-state';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,7 +37,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
+import {
+  Plus,
+  Users,
+  Upload,
+  Search,
+  Edit,
+  Trash2,
+  Eye,
+  AlertTriangle,
+} from 'lucide-react';
+import { toast } from 'sonner';
 
 interface ContactList {
   id: string;
@@ -49,16 +59,16 @@ interface ContactList {
 }
 
 export default function ContactsPage() {
-  const router = useRouter();
   const [lists, setLists] = useState<ContactList[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  
+
   // Delete dialog state
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [listToDelete, setListToDelete] = useState<ContactList | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  
+
   // Edit dialog state
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [listToEdit, setListToEdit] = useState<ContactList | null>(null);
@@ -66,36 +76,38 @@ export default function ContactsPage() {
   const [editDescription, setEditDescription] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
 
-  const fetchLists = async () => {
+  const fetchLists = useCallback(async () => {
     setIsLoading(true);
+    setError(null);
     try {
       const response = await api.get('/campaigns/contact-lists/');
-      const data = Array.isArray(response.data) ? response.data : (response.data.data || []);
+      const data = Array.isArray(response.data)
+        ? response.data
+        : response.data.data || [];
       setLists(data);
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      console.error(err);
+      setError(
+        'Could not load your contact lists. Check your connection and try again.'
+      );
       toast.error('Failed to fetch contact lists');
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchLists();
 
     const handleRefresh = () => fetchLists();
     window.addEventListener('agent-action-completed', handleRefresh);
-    return () => window.removeEventListener('agent-action-completed', handleRefresh);
-  }, []);
+    return () =>
+      window.removeEventListener('agent-action-completed', handleRefresh);
+  }, [fetchLists]);
 
-  const filteredLists = lists.filter(list =>
+  const filteredLists = lists.filter((list) =>
     list.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
-
-  // View list handler
-  const handleViewList = (list: ContactList) => {
-    router.push(`/dashboard/contacts/${list.id}`);
-  };
 
   // Edit handlers
   const handleEditClick = (list: ContactList) => {
@@ -107,7 +119,7 @@ export default function ContactsPage() {
 
   const handleEditConfirm = async () => {
     if (!listToEdit || !editName.trim()) return;
-    
+
     setIsUpdating(true);
     try {
       await api.put(`/campaigns/contact-lists/${listToEdit.id}/`, {
@@ -116,9 +128,10 @@ export default function ContactsPage() {
       });
       toast.success('Contact list updated');
       fetchLists();
-    } catch (error: any) {
-      console.error(error);
-      toast.error(error?.response?.data?.detail || 'Failed to update list');
+    } catch (err: unknown) {
+      console.error(err);
+      const axiosError = err as AxiosError<{ detail?: string }>;
+      toast.error(axiosError.response?.data?.detail || 'Failed to update list');
     } finally {
       setIsUpdating(false);
       setEditDialogOpen(false);
@@ -134,15 +147,16 @@ export default function ContactsPage() {
 
   const handleDeleteConfirm = async () => {
     if (!listToDelete) return;
-    
+
     setIsDeleting(true);
     try {
       await api.delete(`/campaigns/contact-lists/${listToDelete.id}/`);
       toast.success('Contact list deleted');
       fetchLists();
-    } catch (error: any) {
-      console.error(error);
-      toast.error(error?.response?.data?.detail || 'Failed to delete list');
+    } catch (err: unknown) {
+      console.error(err);
+      const axiosError = err as AxiosError<{ detail?: string }>;
+      toast.error(axiosError.response?.data?.detail || 'Failed to delete list');
     } finally {
       setIsDeleting(false);
       setDeleteDialogOpen(false);
@@ -151,167 +165,146 @@ export default function ContactsPage() {
   };
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Audience</h2>
-          <p className="mt-1 text-muted-foreground">
-            Manage your contact lists and subscribers
+    <div className="space-y-6">
+      <PageHeader
+        title="Contacts"
+        description="Manage your contact lists and subscribers."
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link href="/dashboard/contacts/import">
+                <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Import CSV</span>
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/dashboard/contacts/new">
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Create list</span>
+              </Link>
+            </Button>
+          </>
+        }
+      />
+
+      {/* Search toolbar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-md">
+          <Search
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            id="search-contact-lists"
+            type="search"
+            aria-label="Search contact lists"
+            placeholder="Search contact lists..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+        {!isLoading && !error && (
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {filteredLists.length}{' '}
+            {filteredLists.length === 1 ? 'contact list' : 'contact lists'}
           </p>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Link href="/dashboard/contacts/import">
-            <Button variant="outline" className="w-full sm:w-auto">
-              <Upload className="mr-2 h-4 w-4" />
-              Import CSV
-            </Button>
-          </Link>
-          <Link href="/dashboard/contacts/new">
-            <Button className="gradient-bg border-0 text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 w-full sm:w-auto">
-              <Plus className="mr-2 h-4 w-4" />
-              Create List
-            </Button>
-          </Link>
-        </div>
+        )}
       </div>
 
-      {/* Search */}
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search contact lists..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-10"
-        />
-      </div>
-
-      {/* Contact Lists Grid */}
+      {/* Content */}
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <Card key={i} className="animate-pulse">
-              <CardHeader>
-                <div className="h-4 w-1/2 rounded bg-muted" />
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  <div className="h-3 w-full rounded bg-muted" />
-                  <div className="h-3 w-2/3 rounded bg-muted" />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <LoadingState label="Loading contact lists…" />
+      ) : error ? (
+        <ErrorState message={error} onRetry={fetchLists} />
+      ) : filteredLists.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title={searchQuery ? 'No matching contact lists' : 'No contact lists yet'}
+          description={
+            searchQuery
+              ? 'No lists match your search. Try a different name or clear the search box.'
+              : 'Create your first contact list to start organising subscribers.'
+          }
+          action={
+            !searchQuery ? (
+              <Button asChild>
+                <Link href="/dashboard/contacts/new">
+                  <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Create list</span>
+                </Link>
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 stagger-animation">
-          {filteredLists.map((list) => (
-            <Card key={list.id} className="group h-full overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-1">
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between">
-                  <div 
-                    className="flex items-center gap-3 flex-1 cursor-pointer"
-                    onClick={() => handleViewList(list)}
-                  >
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/10 transition-transform group-hover:scale-110">
-                      <Users className="h-5 w-5 text-purple-600 dark:text-purple-400" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-base font-semibold group-hover:text-primary transition-colors">
-                        {list.name}
-                      </CardTitle>
-                      <p className="text-xs text-muted-foreground">
-                        Created {new Date(list.created_at).toLocaleDateString()}
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>List name</TableHead>
+                <TableHead className="text-right">Active</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead className="hidden md:table-cell">Created</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredLists.map((list) => (
+                <TableRow key={list.id}>
+                  <TableCell className="min-w-[12rem]">
+                    <Link
+                      href={`/dashboard/contacts/${list.id}`}
+                      className="font-semibold text-foreground transition-colors hover:text-primary hover:underline"
+                    >
+                      {list.name}
+                    </Link>
+                    {list.description && (
+                      <p className="mt-0.5 text-sm text-muted-foreground break-words">
+                        {list.description}
                       </p>
-                    </div>
-                  </div>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-8 w-8 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <MoreHorizontal className="h-4 w-4" />
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right font-semibold text-success tabular-nums">
+                    {list.active_contacts.toLocaleString()}
+                  </TableCell>
+                  <TableCell className="text-right font-medium text-foreground tabular-nums">
+                    {list.total_contacts.toLocaleString()}
+                  </TableCell>
+                  <TableCell className="hidden text-sm text-muted-foreground tabular-nums md:table-cell">
+                    {new Date(list.created_at).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <Button variant="outline" size="sm" asChild>
+                        <Link href={`/dashboard/contacts/${list.id}`}>
+                          <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>View</span>
+                        </Link>
                       </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem 
-                        className="gap-2"
-                        onClick={() => handleViewList(list)}
-                      >
-                        <Eye className="h-4 w-4" />
-                        View Contacts
-                      </DropdownMenuItem>
-                      <DropdownMenuItem 
-                        className="gap-2"
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() => handleEditClick(list)}
                       >
-                        <Edit className="h-4 w-4" />
-                        Edit
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem 
-                        className="gap-2 text-destructive focus:text-destructive"
+                        <Edit className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Edit</span>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                         onClick={() => handleDeleteClick(list)}
                       >
-                        <Trash2 className="h-4 w-4" />
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </CardHeader>
-              <CardContent className="pt-0">
-                <div 
-                  className="flex gap-4 cursor-pointer"
-                  onClick={() => handleViewList(list)}
-                >
-                  <div className="flex-1 rounded-lg bg-muted/50 p-3 text-center">
-                    <div className="flex items-center justify-center gap-1.5">
-                      <Users className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-lg font-bold">{list.total_contacts}</span>
+                        <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Delete</span>
+                      </Button>
                     </div>
-                    <p className="text-xs text-muted-foreground">Total</p>
-                  </div>
-                  <div className="flex-1 rounded-lg bg-green-500/10 p-3 text-center">
-                    <div className="flex items-center justify-center gap-1.5">
-                      <UserCheck className="h-4 w-4 text-green-500" />
-                      <span className="text-lg font-bold text-green-600 dark:text-green-400">{list.active_contacts}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">Active</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-          
-          {filteredLists.length === 0 && (
-            <Card className="col-span-full">
-              <CardContent className="flex flex-col items-center justify-center py-16">
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-                  <Users className="h-8 w-8 text-muted-foreground" />
-                </div>
-                <h3 className="mt-4 text-lg font-semibold">No contact lists found</h3>
-                <p className="mt-1 text-center text-sm text-muted-foreground max-w-sm">
-                  {searchQuery 
-                    ? "No lists match your search. Try a different query."
-                    : "Create your first contact list to start building your audience."
-                  }
-                </p>
-                {!searchQuery && (
-                  <Link href="/dashboard/contacts/new" className="mt-4">
-                    <Button className="gradient-bg border-0 text-white">
-                      <Plus className="mr-2 h-4 w-4" />
-                      Create List
-                    </Button>
-                  </Link>
-                )}
-              </CardContent>
-            </Card>
-          )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       )}
 
@@ -319,37 +312,44 @@ export default function ContactsPage() {
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Contact List</DialogTitle>
+            <DialogTitle>Edit contact list</DialogTitle>
             <DialogDescription>
               Update the name and description of this contact list.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
+          <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label htmlFor="edit-name">List Name</Label>
+              <Label htmlFor="edit-name">List name</Label>
               <Input
                 id="edit-name"
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
-                placeholder="e.g., Newsletter Subscribers"
+                placeholder="e.g., Newsletter subscribers"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-description">Description (Optional)</Label>
+              <Label htmlFor="edit-description">Description (optional)</Label>
               <Input
                 id="edit-description"
                 value={editDescription}
                 onChange={(e) => setEditDescription(e.target.value)}
-                placeholder="e.g., Users who signed up via website"
+                placeholder="e.g., People who signed up on our website"
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditDialogOpen(false)} disabled={isUpdating}>
+            <Button
+              variant="outline"
+              onClick={() => setEditDialogOpen(false)}
+              disabled={isUpdating}
+            >
               Cancel
             </Button>
-            <Button onClick={handleEditConfirm} disabled={isUpdating || !editName.trim()}>
-              {isUpdating ? 'Saving...' : 'Save Changes'}
+            <Button
+              onClick={handleEditConfirm}
+              disabled={isUpdating || !editName.trim()}
+            >
+              {isUpdating ? 'Saving…' : 'Save changes'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -359,27 +359,28 @@ export default function ContactsPage() {
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
-                <AlertTriangle className="h-6 w-6 text-destructive" />
-              </div>
-              <div>
-                <AlertDialogTitle>Delete Contact List</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Are you sure you want to delete &quot;{listToDelete?.name}&quot;? 
-                  This will also remove all contacts from this list. This action cannot be undone.
-                </AlertDialogDescription>
-              </div>
-            </div>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle
+                className="h-5 w-5 shrink-0 text-destructive"
+                aria-hidden="true"
+              />
+              <span>Delete contact list</span>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Delete &quot;{listToDelete?.name}&quot;? This permanently removes
+              the list and unlinks its{' '}
+              {(listToDelete?.total_contacts ?? 0).toLocaleString()} contacts.
+              This action cannot be undone.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-4">
             <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
+            <AlertDialogAction
               onClick={handleDeleteConfirm}
               disabled={isDeleting}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {isDeleting ? 'Deleting...' : 'Delete'}
+              {isDeleting ? 'Deleting…' : 'Delete list'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -1,8 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import {
+  CheckCircle2,
+  CheckSquare,
+  Clock,
+  Edit,
+  Eye,
+  FileEdit,
+  Loader2,
+  MoreVertical,
+  Search,
+  XCircle,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import api from '@/config/axios';
+import { getApiErrorMessage } from '@/config/api-error';
+import { formatDate, formatVersion, getCategoryInfo } from '@/config/template-utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -24,14 +39,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { 
-  CheckSquare, Clock, Search, FileText, Eye, Edit,
-  FileEdit, XCircle, CheckCircle2, MoreVertical
-} from 'lucide-react';
-import { toast } from 'sonner';
-import { getCategoryInfo, formatDate, formatVersion } from '@/config/template-utils';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { EmptyState } from '@/components/ui/empty-state';
 
 interface Template {
   id: string;
@@ -50,376 +62,445 @@ export default function PendingApprovalsPage() {
   const router = useRouter();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<string | null>(null);
-  
-  // View dialog state
+
   const [viewDialogOpen, setViewDialogOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
 
-  const fetchTemplates = async () => {
+  const fetchTemplates = useCallback(async () => {
     setIsLoading(true);
+    setError(null);
     try {
       const response = await api.get('/campaigns/admin/approvals/pending/');
       setTemplates(response.data.data || []);
-    } catch (error) {
-      console.error(error);
-      toast.error('Failed to fetch pending templates');
+    } catch (err) {
+      console.error(err);
+      setError(
+        getApiErrorMessage(
+          err,
+          'Unable to load template submissions. Try again in a moment.'
+        )
+      );
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchTemplates();
-  }, []);
+  }, [fetchTemplates]);
 
-  // Update approval status handler
-  const handleUpdateApprovalStatus = async (template: Template, newStatus: string) => {
+  const handleUpdateApprovalStatus = async (
+    template: Template,
+    newStatus: string
+  ) => {
     setIsUpdatingStatus(template.id);
     try {
       await api.patch(`/campaigns/admin/templates/${template.id}/`, {
-        approval_status: newStatus
+        approval_status: newStatus,
       });
-      
+
       if (newStatus === 'APPROVED') {
-        toast.success(`Template "${template.template_name}" approved successfully`);
+        toast.success(`Template "${template.template_name}" approved`);
       } else if (newStatus === 'REJECTED') {
         toast.success(`Template "${template.template_name}" rejected`);
       } else {
-        toast.success(`Template status updated`);
+        toast.success('Template status updated');
       }
-      
+
       fetchTemplates();
-    } catch (error: any) {
-      console.error(error);
-      const message = error?.response?.data?.detail || 'Failed to update approval status';
-      toast.error(message);
+    } catch (err: unknown) {
+      console.error(err);
+      toast.error(getApiErrorMessage(err, 'Failed to update approval status'));
     } finally {
       setIsUpdatingStatus(null);
     }
   };
 
-  // View template handler
   const handleViewTemplate = (template: Template) => {
     setSelectedTemplate(template);
     setViewDialogOpen(true);
   };
 
-  // Edit template handler
   const handleEditTemplate = (template: Template) => {
     router.push(`/dashboard/admin/templates/${template.id}/edit`);
   };
 
-  const filteredTemplates = templates.filter(template =>
-    template.template_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    template.email_subject?.toLowerCase().includes(searchQuery.toLowerCase())
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredTemplates = templates.filter(
+    (template) =>
+      !normalizedQuery ||
+      template.template_name.toLowerCase().includes(normalizedQuery) ||
+      template.email_subject?.toLowerCase().includes(normalizedQuery)
   );
 
-  // Separate by status
-  const draftTemplates = filteredTemplates.filter(t => t.approval_status === 'DRAFT');
-  const pendingTemplates = filteredTemplates.filter(t => t.approval_status === 'PENDING_APPROVAL');
-  const rejectedTemplates = filteredTemplates.filter(t => t.approval_status === 'REJECTED');
+  const draftTemplates = filteredTemplates.filter(
+    (t) => t.approval_status === 'DRAFT'
+  );
+  const pendingTemplates = filteredTemplates.filter(
+    (t) => t.approval_status === 'PENDING_APPROVAL'
+  );
+  const rejectedTemplates = filteredTemplates.filter(
+    (t) => t.approval_status === 'REJECTED'
+  );
 
-  const renderTemplateCard = (template: Template) => {
-    const categoryInfo = getCategoryInfo(template.category?.toLowerCase() || 'other');
-    
+  const renderTemplateRow = (template: Template) => {
+    const categoryInfo = getCategoryInfo(
+      template.category?.toLowerCase() || 'other'
+    );
+
     return (
-      <Card key={template.id} className="hover:shadow-md transition-shadow">
-        <CardContent className="p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="text-xl">{categoryInfo.icon}</span>
-                <h3 className="font-semibold text-lg truncate">
-                  {template.template_name}
-                </h3>
-                <Badge variant="outline">{formatVersion(template.version)}</Badge>
-              </div>
-              <p className="text-sm text-muted-foreground mb-2 truncate">
-                {template.email_subject}
-              </p>
-              <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                <Badge variant="secondary" className={categoryInfo.color}>
-                  {categoryInfo.label}
-                </Badge>
-                <StatusBadge domain="template_approval" status={template.approval_status} />
-                <span>Created {formatDate(template.created_at)}</span>
-              </div>
+      <div
+        key={template.id}
+        className="rounded-lg border border-border bg-card p-5 transition-colors hover:bg-muted/40"
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-lg font-semibold text-foreground break-words">
+                {template.template_name}
+              </h3>
+              <Badge variant="outline" className="tabular-nums">
+                {formatVersion(template.version)}
+              </Badge>
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleViewTemplate(template)}
-              >
-                <Eye className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleEditTemplate(template)}
-              >
-                <Edit className="h-4 w-4" />
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    disabled={isUpdatingStatus === template.id}
-                  >
-                    {isUpdatingStatus === template.id ? (
-                      <div className="h-4 w-4 animate-spin border-2 border-primary border-t-transparent rounded-full" />
-                    ) : (
-                      <MoreVertical className="h-4 w-4" />
-                    )}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>Change Status</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => handleUpdateApprovalStatus(template, 'APPROVED')}
-                    className="text-green-600"
-                  >
-                    <CheckCircle2 className="h-4 w-4 mr-2" />
-                    Approve
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => handleUpdateApprovalStatus(template, 'REJECTED')}
-                    className="text-red-600"
-                  >
-                    <XCircle className="h-4 w-4 mr-2" />
-                    Reject
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => handleUpdateApprovalStatus(template, 'DRAFT')}
-                    disabled={template.approval_status === 'DRAFT'}
-                  >
-                    <FileEdit className="h-4 w-4 mr-2" />
-                    Move to Draft
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => handleUpdateApprovalStatus(template, 'PENDING_APPROVAL')}
-                    disabled={template.approval_status === 'PENDING_APPROVAL'}
-                  >
-                    <Clock className="h-4 w-4 mr-2" />
-                    Mark Pending
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+            <p className="text-base text-muted-foreground break-words">
+              {template.email_subject}
+            </p>
+            <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+              <Badge variant="secondary">{categoryInfo.label}</Badge>
+              <StatusBadge
+                domain="template_approval"
+                status={template.approval_status}
+              />
+              <span>Created {formatDate(template.created_at)}</span>
             </div>
           </div>
-        </CardContent>
-      </Card>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleViewTemplate(template)}
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              <span>View</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleEditTemplate(template)}
+            >
+              <Edit className="h-4 w-4" aria-hidden="true" />
+              <span>Edit</span>
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={isUpdatingStatus === template.id}
+                  aria-label={`Change status for ${template.template_name}`}
+                  title="Change status"
+                >
+                  {isUpdatingStatus === template.id ? (
+                    <Loader2
+                      className="h-4 w-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>Status</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Change status</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() =>
+                    handleUpdateApprovalStatus(template, 'APPROVED')
+                  }
+                  className="text-success"
+                >
+                  <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Approve
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() =>
+                    handleUpdateApprovalStatus(template, 'REJECTED')
+                  }
+                  className="text-destructive"
+                >
+                  <XCircle className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Reject
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => handleUpdateApprovalStatus(template, 'DRAFT')}
+                  disabled={template.approval_status === 'DRAFT'}
+                >
+                  <FileEdit className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Move to draft
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() =>
+                    handleUpdateApprovalStatus(template, 'PENDING_APPROVAL')
+                  }
+                  disabled={template.approval_status === 'PENDING_APPROVAL'}
+                >
+                  <Clock className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Mark pending
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      </div>
     );
   };
 
-  const renderEmptyState = (status: string) => (
-    <Card>
-      <CardContent className="p-12 text-center">
-        <CheckSquare className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-        <h3 className="text-lg font-semibold mb-2">No {status.toLowerCase()} templates</h3>
-        <p className="text-muted-foreground">
-          {status === 'draft' && 'New templates will appear here for review'}
-          {status === 'pending' && 'Templates awaiting approval will appear here'}
-          {status === 'rejected' && 'Rejected templates will appear here'}
-        </p>
-      </CardContent>
-    </Card>
-  );
+  const renderEmptyState = (status: 'draft' | 'pending' | 'rejected') => {
+    const descriptions: Record<typeof status, string> = {
+      draft: 'New shared template drafts will appear here for review.',
+      pending: 'Shared templates awaiting approval will appear here.',
+      rejected: 'Rejected template submissions will appear here.',
+    };
+    const titles: Record<typeof status, string> = {
+      draft: 'No draft templates',
+      pending: 'No pending templates',
+      rejected: 'No rejected templates',
+    };
+
+    return (
+      <EmptyState
+        icon={CheckSquare}
+        title={titles[status]}
+        description={descriptions[status]}
+      />
+    );
+  };
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Template Approvals"
-        description="Review and approve global template submissions"
+        title="Approvals"
+        description="Review, approve, or reject shared template submissions."
       />
 
       {/* Stats */}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Draft</CardTitle>
-            <FileEdit className="h-4 w-4 text-gray-500" />
+            <CardTitle className="text-sm font-semibold text-muted-foreground">
+              Draft
+            </CardTitle>
+            <FileEdit
+              className="h-5 w-5 text-muted-foreground"
+              aria-hidden="true"
+            />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{draftTemplates.length}</div>
+            <p className="text-2xl font-bold tabular-nums text-foreground">
+              {draftTemplates.length.toLocaleString()}
+            </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pending Approval</CardTitle>
-            <Clock className="h-4 w-4 text-yellow-500" />
+            <CardTitle className="text-sm font-semibold text-muted-foreground">
+              Pending approval
+            </CardTitle>
+            <Clock className="h-5 w-5 text-warning" aria-hidden="true" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{pendingTemplates.length}</div>
+            <p className="text-2xl font-bold tabular-nums text-foreground">
+              {pendingTemplates.length.toLocaleString()}
+            </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Rejected</CardTitle>
-            <XCircle className="h-4 w-4 text-red-500" />
+            <CardTitle className="text-sm font-semibold text-muted-foreground">
+              Rejected
+            </CardTitle>
+            <XCircle className="h-5 w-5 text-destructive" aria-hidden="true" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{rejectedTemplates.length}</div>
+            <p className="text-2xl font-bold tabular-nums text-foreground">
+              {rejectedTemplates.length.toLocaleString()}
+            </p>
           </CardContent>
         </Card>
       </div>
 
       {/* Search */}
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full max-w-md">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
-            placeholder="Search templates..."
+            id="approvals-search"
+            type="search"
+            aria-label="Search template submissions"
+            placeholder="Search templates by name or subject…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10"
           />
         </div>
-        <Badge variant="secondary" className="text-sm">
-          {filteredTemplates.length} total
+        <Badge variant="secondary" className="w-fit tabular-nums">
+          {filteredTemplates.length.toLocaleString()} total
         </Badge>
       </div>
 
-      {/* Tabs by Status */}
-      <Tabs defaultValue="draft" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="draft">
-            Draft ({draftTemplates.length})
-          </TabsTrigger>
-          <TabsTrigger value="pending">
-            Pending ({pendingTemplates.length})
-          </TabsTrigger>
-          <TabsTrigger value="rejected">
-            Rejected ({rejectedTemplates.length})
-          </TabsTrigger>
-        </TabsList>
+      {isLoading ? (
+        <LoadingState label="Loading template submissions…" />
+      ) : error ? (
+        <ErrorState
+          title="Could not load approvals"
+          message={error}
+          onRetry={fetchTemplates}
+        />
+      ) : (
+        <Tabs defaultValue="draft" className="space-y-4">
+          <TabsList className="h-auto flex-wrap justify-start">
+            <TabsTrigger value="draft" className="tabular-nums">
+              Draft ({draftTemplates.length})
+            </TabsTrigger>
+            <TabsTrigger value="pending" className="tabular-nums">
+              Pending ({pendingTemplates.length})
+            </TabsTrigger>
+            <TabsTrigger value="rejected" className="tabular-nums">
+              Rejected ({rejectedTemplates.length})
+            </TabsTrigger>
+          </TabsList>
 
-        <TabsContent value="draft" className="space-y-4">
-          {isLoading ? (
-            <div className="text-center py-12">
-              <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto" />
-              <p className="mt-4 text-muted-foreground">Loading templates...</p>
-            </div>
-          ) : draftTemplates.length === 0 ? (
-            renderEmptyState('draft')
-          ) : (
-            <div className="space-y-3">
-              {draftTemplates.map(renderTemplateCard)}
-            </div>
-          )}
-        </TabsContent>
+          <TabsContent value="draft" className="space-y-3">
+            {draftTemplates.length === 0
+              ? renderEmptyState('draft')
+              : draftTemplates.map(renderTemplateRow)}
+          </TabsContent>
 
-        <TabsContent value="pending" className="space-y-4">
-          {isLoading ? (
-            <div className="text-center py-12">
-              <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto" />
-              <p className="mt-4 text-muted-foreground">Loading templates...</p>
-            </div>
-          ) : pendingTemplates.length === 0 ? (
-            renderEmptyState('pending')
-          ) : (
-            <div className="space-y-3">
-              {pendingTemplates.map(renderTemplateCard)}
-            </div>
-          )}
-        </TabsContent>
+          <TabsContent value="pending" className="space-y-3">
+            {pendingTemplates.length === 0
+              ? renderEmptyState('pending')
+              : pendingTemplates.map(renderTemplateRow)}
+          </TabsContent>
 
-        <TabsContent value="rejected" className="space-y-4">
-          {isLoading ? (
-            <div className="text-center py-12">
-              <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto" />
-              <p className="mt-4 text-muted-foreground">Loading templates...</p>
-            </div>
-          ) : rejectedTemplates.length === 0 ? (
-            renderEmptyState('rejected')
-          ) : (
-            <div className="space-y-3">
-              {rejectedTemplates.map(renderTemplateCard)}
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
+          <TabsContent value="rejected" className="space-y-3">
+            {rejectedTemplates.length === 0
+              ? renderEmptyState('rejected')
+              : rejectedTemplates.map(renderTemplateRow)}
+          </TabsContent>
+        </Tabs>
+      )}
 
       {/* View Template Dialog */}
       <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
-        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle className="text-xl">
+            <DialogTitle className="text-xl break-words">
               {selectedTemplate?.template_name}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="break-words">
               {selectedTemplate?.email_subject}
             </DialogDescription>
           </DialogHeader>
-          
+
           {selectedTemplate && (
             <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">Category</label>
-                  <p className="mt-1">{getCategoryInfo(selectedTemplate.category?.toLowerCase() || 'other').label}</p>
+                  <p className="text-sm font-semibold text-muted-foreground">
+                    Category
+                  </p>
+                  <p className="mt-1 text-base text-foreground">
+                    {
+                      getCategoryInfo(
+                        selectedTemplate.category?.toLowerCase() || 'other'
+                      ).label
+                    }
+                  </p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">Status</label>
+                  <p className="text-sm font-semibold text-muted-foreground">
+                    Status
+                  </p>
                   <div className="mt-1">
-                    <StatusBadge domain="template_approval" status={selectedTemplate.approval_status} />
+                    <StatusBadge
+                      domain="template_approval"
+                      status={selectedTemplate.approval_status}
+                    />
                   </div>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">Version</label>
-                  <p className="mt-1">{formatVersion(selectedTemplate.version)}</p>
+                  <p className="text-sm font-semibold text-muted-foreground">
+                    Version
+                  </p>
+                  <p className="mt-1 text-base tabular-nums text-foreground">
+                    {formatVersion(selectedTemplate.version)}
+                  </p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">Created</label>
-                  <p className="mt-1">{formatDate(selectedTemplate.created_at)}</p>
+                  <p className="text-sm font-semibold text-muted-foreground">
+                    Created
+                  </p>
+                  <p className="mt-1 text-base text-foreground">
+                    {formatDate(selectedTemplate.created_at)}
+                  </p>
                 </div>
               </div>
 
               {selectedTemplate.email_body && (
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">Email Content Preview</label>
-                  <div 
-                    className="mt-2 border rounded-lg p-4 bg-muted/30 max-h-[300px] overflow-auto prose prose-sm max-w-none dark:prose-invert"
-                    dangerouslySetInnerHTML={{ __html: selectedTemplate.email_body }}
+                  <p className="text-sm font-semibold text-muted-foreground">
+                    Email content preview
+                  </p>
+                  <div
+                    className="mt-2 max-h-[300px] overflow-auto rounded-lg border border-border bg-muted/30 p-4 prose prose-sm max-w-none dark:prose-invert"
+                    dangerouslySetInnerHTML={{
+                      __html: selectedTemplate.email_body,
+                    }}
                   />
                 </div>
               )}
             </div>
           )}
-          
+
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setViewDialogOpen(false)}>
               Close
             </Button>
-            {selectedTemplate && selectedTemplate.approval_status !== 'APPROVED' && (
-              <>
-                <Button 
-                  variant="destructive"
-                  onClick={() => {
-                    handleUpdateApprovalStatus(selectedTemplate, 'REJECTED');
-                    setViewDialogOpen(false);
-                  }}
-                >
-                  <XCircle className="h-4 w-4 mr-2" />
-                  Reject
-                </Button>
-                <Button 
-                  className="bg-green-600 hover:bg-green-700"
-                  onClick={() => {
-                    handleUpdateApprovalStatus(selectedTemplate, 'APPROVED');
-                    setViewDialogOpen(false);
-                  }}
-                >
-                  <CheckCircle2 className="h-4 w-4 mr-2" />
-                  Approve
-                </Button>
-              </>
-            )}
+            {selectedTemplate &&
+              selectedTemplate.approval_status !== 'APPROVED' && (
+                <>
+                  <Button
+                    variant="destructive"
+                    onClick={() => {
+                      handleUpdateApprovalStatus(selectedTemplate, 'REJECTED');
+                      setViewDialogOpen(false);
+                    }}
+                  >
+                    <XCircle className="h-4 w-4" aria-hidden="true" />
+                    <span>Reject</span>
+                  </Button>
+                  <Button
+                    variant="success"
+                    onClick={() => {
+                      handleUpdateApprovalStatus(selectedTemplate, 'APPROVED');
+                      setViewDialogOpen(false);
+                    }}
+                  >
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    <span>Approve</span>
+                  </Button>
+                </>
+              )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

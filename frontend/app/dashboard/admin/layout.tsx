@@ -2,8 +2,8 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { usePlatformAdmin } from '@/contexts/AuthContext';
 import { Shield } from 'lucide-react';
+import { usePlatformAdmin } from '@/contexts/AuthContext';
 
 export default function AdminLayout({
   children,
@@ -21,12 +21,17 @@ export default function AdminLayout({
 
   if (!isPlatformAdmin) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <Shield className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-          <h2 className="text-2xl font-bold mb-2">Access Denied</h2>
-          <p className="text-muted-foreground">
-            You don&apos;t have permission to access this area.
+      <div className="flex min-h-[60vh] items-center justify-center p-6">
+        <div className="max-w-md rounded-lg border border-border bg-card p-8 text-center">
+          <Shield
+            className="mx-auto mb-4 h-10 w-10 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <h1 className="text-xl font-semibold text-foreground">
+            Access denied
+          </h1>
+          <p className="mt-2 text-base text-muted-foreground">
+            You do not have permission to view the admin area.
           </p>
         </div>
       </div>

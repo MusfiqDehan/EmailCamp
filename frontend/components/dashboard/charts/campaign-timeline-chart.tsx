@@ -48,27 +48,29 @@ export function CampaignTimelineChart({ data, granularity = 'day' }: CampaignTim
   }));
 
   return (
-    <ResponsiveContainer width="100%" height={280}>
-      <LineChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke={chartColors.border} vertical={false} />
-        <XAxis dataKey="label" tick={chartAxisTick} tickLine={false} axisLine={{ stroke: chartColors.border }} />
-        <YAxis allowDecimals={false} tick={chartAxisTick} tickLine={false} axisLine={false} width={48} />
-        <Tooltip {...chartTooltipStyle} />
-        <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} iconType="circle" iconSize={8} />
-        {SERIES.map((series) => (
-          <Line
-            key={series.key}
-            type="monotone"
-            dataKey={series.key}
-            name={series.label}
-            stroke={series.color}
-            strokeWidth={2}
-            strokeDasharray={series.key === 'sent' ? '4 4' : undefined}
-            dot={{ r: 2.5, strokeWidth: 0, fill: series.color }}
-            activeDot={{ r: 4 }}
-          />
-        ))}
-      </LineChart>
-    </ResponsiveContainer>
+    <div className="min-w-0 w-full">
+      <ResponsiveContainer width="100%" height={280}>
+        <LineChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.border} vertical={false} />
+          <XAxis dataKey="label" tick={chartAxisTick} tickLine={false} axisLine={{ stroke: chartColors.border }} />
+          <YAxis allowDecimals={false} tick={chartAxisTick} tickLine={false} axisLine={false} width={48} />
+          <Tooltip {...chartTooltipStyle} />
+          <Legend wrapperStyle={{ fontSize: 14, paddingTop: 8 }} iconType="circle" iconSize={8} />
+          {SERIES.map((series) => (
+            <Line
+              key={series.key}
+              type="monotone"
+              dataKey={series.key}
+              name={series.label}
+              stroke={series.color}
+              strokeWidth={2}
+              strokeDasharray={series.key === 'sent' ? '4 4' : undefined}
+              dot={{ r: 2.5, strokeWidth: 0, fill: series.color }}
+              activeDot={{ r: 4 }}
+            />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
   );
 }
