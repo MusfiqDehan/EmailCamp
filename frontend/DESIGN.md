@@ -84,3 +84,16 @@ Use semantic Tailwind token classes only. Never hard-code purple, violet, indigo
 
 - Skeleton placeholders may use `animate-pulse` (reduced motion is globally disabled via `@media (prefers-reduced-motion: reduce)`).
 - `<LoadingState>` spinner uses `animate-spin` to indicate active network loading (honors `prefers-reduced-motion`).
+
+---
+
+## Responsive & Theme Consistency Rules
+
+Every page and component MUST work cleanly at **375px (mobile), 768px (tablet), 1280px (laptop), and 1920px (desktop)**, as well as **Extra large text (125%) / 200% browser zoom**, in both **Light and Dark** themes:
+
+1. **Zero horizontal page overflow:** never let wide tables, code blocks, long email addresses, DNS records, or rigid flex rows push past the viewport width. Add `min-w-0` to flex/grid children, `break-words` / `break-all` for long identifiers/DNS strings, and `overflow-x-auto` around wide tables or `<pre>` blocks.
+2. **Responsive grids & toolbars:** stack controls vertically on mobile and place side by side on larger screens (`flex-col gap-3 sm:flex-row sm:items-center`, `flex-wrap`). Use responsive grids (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`).
+3. **Charts:** wrap Recharts charts in `min-w-0 w-full` and `<ResponsiveContainer width="100%" ...>` so they resize cleanly across all breakpoints.
+4. **Dialogs & panels:** dialogs already constrain height and width (`max-h-[90dvh] overflow-y-auto w-[calc(100vw-2rem)] sm:w-full`). Any custom drawer/modal must do the same.
+5. **Strict theme token consistency:** never hard-code `bg-white`, `text-black`, `bg-gray-*`, `bg-slate-*`, `text-gray-*`, `text-slate-*`, `border-gray-*`, `border-slate-*` in app chrome or content (only inside isolated HTML email preview frames where white email paper is intentional). Always use `bg-background`, `bg-card`, `bg-muted`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary`, `text-primary-foreground`, `text-success`, `text-warning`, `text-destructive`, `text-info`.
+

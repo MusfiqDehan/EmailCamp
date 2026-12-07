@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Ellipsis, Settings, Sparkles, X } from 'lucide-react';
+import { BookOpen, ChevronRight, Ellipsis, LogOut, Settings, X } from 'lucide-react';
 import { useAuth, useOrgAdmin, usePlatformAdmin } from '@/contexts/AuthContext';
 import { BottomNavBar, BottomNavItem } from '@/components/ui/bottom-nav';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogDescription,
@@ -20,54 +21,49 @@ import { UpgradeDialog } from '@/components/dashboard/upgrade-dialog';
 import { fetchPackageCatalog, type PackageCatalog } from '@/services/packages';
 import {
   isNavItemActive,
+  isSettingsActive,
   mobilePrimaryHrefs,
   orgAdminItems,
   platformAdminItems,
+  settingsItems,
   sidebarItems,
   type NavItem,
 } from '@/components/dashboard/nav-config';
 
-function MoreSheetItem({
+function MoreSheetRow({
   item,
   active,
   onNavigate,
-  variant = 'default',
 }: {
   item: NavItem;
   active: boolean;
   onNavigate: () => void;
-  variant?: 'default' | 'admin' | 'org';
 }) {
-  const activeClass =
-    variant === 'admin'
-      ? 'bg-purple-500/10 text-purple-600'
-      : variant === 'org'
-        ? 'bg-teal-500/10 text-teal-600'
-        : 'bg-primary/10 text-primary';
-
   return (
     <Link
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-center text-xs font-medium transition-colors',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        active ? activeClass : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+        'flex min-h-12 items-center justify-between gap-3 rounded-md px-3 py-2.5 text-base transition-colors',
+        'focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring',
+        active
+          ? 'bg-accent font-semibold text-accent-foreground'
+          : 'font-medium text-foreground hover:bg-muted'
       )}
     >
-      <item.icon
-        className={cn('h-5 w-5', active ? '' : item.color)}
-        aria-hidden="true"
-      />
-      <span className="line-clamp-2">{item.shortTitle ?? item.title}</span>
+      <span className="flex min-w-0 items-center gap-3">
+        <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+        <span className="truncate">{item.title}</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
     </Link>
   );
 }
 
 export function MobileBottomNav() {
   const pathname = usePathname();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const isPlatformAdmin = usePlatformAdmin();
   const isOrgAdmin = useOrgAdmin();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -88,32 +84,30 @@ export function MobileBottomNav() {
     };
   }, []);
 
-  const primaryItems = sidebarItems.filter((item) =>
-    (mobilePrimaryHrefs as readonly string[]).includes(item.href)
-  );
+  const primaryItems = mobilePrimaryHrefs
+    .map((href) => sidebarItems.find((item) => item.href === href))
+    .filter((item): item is NavItem => Boolean(item));
+
   const moreMainItems = sidebarItems.filter(
     (item) => !(mobilePrimaryHrefs as readonly string[]).includes(item.href)
   );
 
   const moreActive = useMemo(() => {
+    if (isSettingsActive(pathname)) return true;
     const extraHrefs = [
-      ...sidebarItems
-        .filter((item) => !(mobilePrimaryHrefs as readonly string[]).includes(item.href))
-        .map((item) => item.href),
+      ...moreMainItems.map((item) => item.href),
       ...(isPlatformAdmin ? platformAdminItems.map((item) => item.href) : []),
-      ...(isOrgAdmin && !isPlatformAdmin ? orgAdminItems.map((item) => item.href) : []),
-      '/dashboard/settings',
-      '/dashboard/profile',
+      ...(isOrgAdmin ? orgAdminItems.map((item) => item.href) : []),
     ];
     return extraHrefs.some((href) => isNavItemActive(pathname, href));
-  }, [isOrgAdmin, isPlatformAdmin, pathname]);
+  }, [isOrgAdmin, isPlatformAdmin, moreMainItems, pathname]);
 
-  const showUpgradeCta = catalog?.can_upgrade === true;
   const closeMore = () => setMoreOpen(false);
+  const currentPlanName = catalog?.current_package?.name ?? 'Starter';
 
   return (
     <>
-      <BottomNavBar label="Dashboard">
+      <BottomNavBar label="Main navigation">
         {primaryItems.map((item) => (
           <BottomNavItem
             key={item.href}
@@ -140,124 +134,124 @@ export function MobileBottomNav() {
           <DialogPrimitive.Content
             id="dashboard-more-sheet"
             className={cn(
-              'fixed inset-x-0 bottom-0 z-50 flex max-h-[min(80vh,32rem)] w-full flex-col rounded-t-2xl border border-border bg-background shadow-2xl',
-              'pb-[env(safe-area-inset-bottom,0px)]',
-              'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-              'data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
-              'duration-200 focus:outline-none'
+              'fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] w-full flex-col rounded-t-xl border-t border-border bg-card text-card-foreground shadow-xl',
+              'pb-[env(safe-area-inset-bottom,0px)]'
             )}
           >
-            <DialogHeader className="relative border-b border-border px-4 py-3 pr-12 text-left">
-              <DialogTitle>More</DialogTitle>
-              <DialogDescription className="sr-only">
-                Additional dashboard and admin destinations
-              </DialogDescription>
-              <DialogPrimitive.Close className="absolute right-3 top-3 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <X className="h-4 w-4" aria-hidden="true" />
-                <span className="sr-only">Close</span>
+            <DialogHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3 pr-4">
+              <div>
+                <DialogTitle>More</DialogTitle>
+                <DialogDescription className="sr-only">
+                  All pages, settings, and account options
+                </DialogDescription>
+              </div>
+              <DialogPrimitive.Close asChild>
+                <Button variant="ghost" size="sm" aria-label="Close menu">
+                  <X className="h-4 w-4" aria-hidden="true" />
+                  <span>Close</span>
+                </Button>
               </DialogPrimitive.Close>
             </DialogHeader>
 
-            <div className="overflow-y-auto px-3 py-3">
-              <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Workspace
-              </p>
-              <div className="grid grid-cols-4 gap-1 sm:grid-cols-5">
+            <div className="space-y-5 overflow-y-auto px-4 py-4">
+              <div className="space-y-1">
+                <p className="px-3 text-sm font-semibold text-muted-foreground">More tools</p>
                 {moreMainItems.map((item) => (
-                  <MoreSheetItem
+                  <MoreSheetRow
                     key={item.href}
                     item={item}
                     active={isNavItemActive(pathname, item.href)}
                     onNavigate={closeMore}
                   />
                 ))}
-                <Link
-                  href="/dashboard/settings"
-                  onClick={closeMore}
-                  aria-current={pathname.startsWith('/dashboard/settings') ? 'page' : undefined}
-                  className={cn(
-                    'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-center text-xs font-medium transition-colors',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    pathname.startsWith('/dashboard/settings')
-                      ? 'bg-primary/10 text-primary'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                  )}
-                >
-                  <Settings className="h-5 w-5 text-slate-500" aria-hidden="true" />
-                  <span>Settings</span>
-                </Link>
+              </div>
+
+              <div className="space-y-1">
+                <p className="px-3 text-sm font-semibold text-muted-foreground">Settings</p>
+                <MoreSheetRow
+                  item={{ title: 'All settings', href: '/dashboard/settings', icon: Settings }}
+                  active={pathname === '/dashboard/settings'}
+                  onNavigate={closeMore}
+                />
+                {settingsItems.map((item) => (
+                  <MoreSheetRow
+                    key={item.href}
+                    item={item}
+                    active={isNavItemActive(pathname, item.href)}
+                    onNavigate={closeMore}
+                  />
+                ))}
+                {isOrgAdmin &&
+                  orgAdminItems.map((item) => (
+                    <MoreSheetRow
+                      key={item.href}
+                      item={item}
+                      active={isNavItemActive(pathname, item.href)}
+                      onNavigate={closeMore}
+                    />
+                  ))}
+              </div>
+
+              {isPlatformAdmin && (
+                <div className="space-y-1">
+                  <p className="px-3 text-sm font-semibold text-muted-foreground">Platform admin</p>
+                  {platformAdminItems.map((item) => (
+                    <MoreSheetRow
+                      key={item.href}
+                      item={item}
+                      active={isNavItemActive(pathname, item.href)}
+                      onNavigate={closeMore}
+                    />
+                  ))}
+                </div>
+              )}
+
+              <div className="space-y-1 border-t border-border pt-4">
                 <Link
                   href="/docs"
                   target="_blank"
                   rel="noreferrer"
                   onClick={closeMore}
-                  className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-center text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-12 items-center gap-3 rounded-md px-3 py-2.5 text-base font-medium text-foreground transition-colors hover:bg-muted"
                 >
-                  <BookOpen className="h-5 w-5 text-amber-500" aria-hidden="true" />
-                  <span>Docs</span>
+                  <BookOpen className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>Help and guides</span>
                 </Link>
-              </div>
 
-              {isPlatformAdmin && (
-                <>
-                  <p className="mb-2 mt-4 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Platform admin
-                  </p>
-                  <div className="grid grid-cols-4 gap-1 sm:grid-cols-5">
-                    {platformAdminItems.map((item) => (
-                      <MoreSheetItem
-                        key={item.href}
-                        item={item}
-                        active={isNavItemActive(pathname, item.href)}
-                        onNavigate={closeMore}
-                        variant="admin"
-                      />
-                    ))}
-                  </div>
-                </>
-              )}
+                {catalog && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeMore();
+                      setUpgradeOpen(true);
+                    }}
+                    className="flex min-h-12 w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-base font-medium text-foreground transition-colors hover:bg-muted"
+                  >
+                    <span>Your plan: {currentPlanName}</span>
+                    <span className="font-semibold text-primary underline underline-offset-4">
+                      See plans
+                    </span>
+                  </button>
+                )}
 
-              {isOrgAdmin && !isPlatformAdmin && (
-                <>
-                  <p className="mb-2 mt-4 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Organization
-                  </p>
-                  <div className="grid grid-cols-4 gap-1 sm:grid-cols-5">
-                    {orgAdminItems.map((item) => (
-                      <MoreSheetItem
-                        key={item.href}
-                        item={item}
-                        active={isNavItemActive(pathname, item.href)}
-                        onNavigate={closeMore}
-                        variant="org"
-                      />
-                    ))}
-                  </div>
-                </>
-              )}
-
-              {showUpgradeCta && (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start gap-3 text-base text-destructive hover:bg-destructive/10 hover:text-destructive"
                   onClick={() => {
                     closeMore();
-                    setUpgradeOpen(true);
+                    logout();
                   }}
-                  className="mt-4 flex w-full items-center gap-3 rounded-xl bg-gradient-to-br from-primary/10 to-purple-500/10 p-3 text-left transition-colors hover:from-primary/15 hover:to-purple-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <Sparkles className="h-5 w-5 text-primary" aria-hidden="true" />
-                  <span>
-                    <span className="block text-sm font-medium">Upgrade to Pro</span>
-                    <span className="block text-xs text-muted-foreground">Get advanced features</span>
-                  </span>
-                </button>
-              )}
+                  <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>Sign out</span>
+                </Button>
 
-              {user && (
-                <p className="mt-4 truncate px-1 text-xs text-muted-foreground">
-                  Signed in as {user.first_name} {user.last_name}
-                </p>
-              )}
+                {user && (
+                  <p className="truncate px-3 pt-1 text-sm text-muted-foreground">
+                    Signed in as {user.first_name} {user.last_name} ({user.email})
+                  </p>
+                )}
+              </div>
             </div>
           </DialogPrimitive.Content>
         </DialogPortal>

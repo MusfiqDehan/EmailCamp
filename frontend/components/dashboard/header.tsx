@@ -12,8 +12,19 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
-import { Bell, Search, Settings, User, LogOut, HelpCircle, KeyRound, Mail, UserPlus, AlertCircle } from 'lucide-react';
-import { Input } from '@/components/ui/input';
+import { TextSizeControl } from '@/components/ui/text-size-control';
+import { BrandLogo } from '@/components/brand-logo';
+import {
+  AlertCircle,
+  Bell,
+  Bot,
+  HelpCircle,
+  LogOut,
+  Mail,
+  Settings,
+  User,
+  UserPlus,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useNotifications } from '@/hooks/useNotifications';
 import { formatDistanceToNow } from 'date-fns';
@@ -22,205 +33,211 @@ export function Header() {
   const { user, logout } = useAuth();
   const { notifications, unreadCount, markAsRead } = useNotifications();
 
-  // Get notification icon based on type
   const getNotificationIcon = (type: string) => {
     switch (type) {
       case 'CAMPAIGN_SENT':
-        return <Mail className="h-4 w-4 text-purple-600 dark:text-purple-400" />;
+        return <Mail className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />;
       case 'CONTACT_ADDED':
-        return <UserPlus className="h-4 w-4 text-green-500" />;
+        return <UserPlus className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />;
       default:
-        return <AlertCircle className="h-4 w-4 text-orange-500" />;
+        return <AlertCircle className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />;
     }
   };
 
-  // Get notification icon background based on type
-  const getNotificationIconBg = (type: string) => {
-    switch (type) {
-      case 'CAMPAIGN_SENT':
-        return 'bg-purple-500/10';
-      case 'CONTACT_ADDED':
-        return 'bg-green-500/10';
-      default:
-        return 'bg-orange-500/10';
-    }
-  };
-
-  // Handle notification click
   const handleNotificationClick = async (notificationId: string, isRead: boolean) => {
     if (!isRead) {
       await markAsRead(notificationId);
     }
   };
 
+  const openAssistant = () => {
+    window.dispatchEvent(new Event('open-assistant'));
+  };
+
+  const initials = `${user?.first_name?.[0] ?? ''}${user?.last_name?.[0] ?? ''}`.trim() || 'U';
+
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border bg-background/80 px-4 backdrop-blur-xl sm:px-6">
-      {/* Page title / Breadcrumb */}
-      <div className="min-w-0 flex-1">
-        <h1 className="truncate text-lg font-semibold text-foreground sm:text-xl">
-          {user?.organization?.name ? (
-            <span className="flex items-center gap-2">
-              <span className="hidden sm:inline text-muted-foreground font-normal">
-                {user.organization.name}
-              </span>
-              <span className="hidden sm:inline text-muted-foreground/50">/</span>
-              <span>Dashboard</span>
-            </span>
-          ) : (
-            'Dashboard'
-          )}
-        </h1>
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-6">
+      {/* Left: brand on mobile/tablet; org name on desktop */}
+      <div className="flex min-w-0 items-center gap-3">
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center rounded-md py-1 lg:hidden focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+          aria-label="EmailCampaign Home"
+        >
+          <BrandLogo size={28} showWordmark={false} className="sm:hidden" />
+          <BrandLogo size={30} wordmarkClassName="text-base" className="hidden sm:inline-flex" />
+        </Link>
+
+        {user?.organization?.name && (
+          <p className="hidden truncate text-sm font-semibold text-muted-foreground lg:block">
+            {user.organization.name}
+          </p>
+        )}
       </div>
-      
-      {/* Search bar - hidden on small screens where it crowds the header */}
-      <div className="relative hidden max-w-sm flex-1 md:flex">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <Input 
-          type="search"
-          placeholder="Search campaigns, contacts..."
-          aria-label="Search campaigns and contacts"
-          className="h-9 w-full border-0 bg-muted/50 pl-9 focus-visible:ring-1"
-        />
-      </div>
-      
-      {/* Actions */}
-      <div className="flex items-center gap-1 sm:gap-2">
+
+      {/* Right controls — all accessible (>=44px), labelled on md+ */}
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={openAssistant}
+          className="h-11 gap-2 px-2.5 text-sm font-semibold sm:px-3"
+          aria-label="Assistant"
+        >
+          <Bot className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span className="hidden md:inline">Assistant</span>
+        </Button>
+
+        <TextSizeControl className="px-2.5 sm:px-3" />
+
         {/* Notifications */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              size="icon"
-              className="relative h-9 w-9"
-              aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+              className="relative h-11 gap-2 px-2.5 text-sm font-semibold sm:px-3"
+              aria-label={
+                unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'
+              }
             >
-              <Bell className="h-5 w-5" aria-hidden="true" />
+              <Bell className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline">Notifications</span>
               {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground" aria-hidden="true">
-                  {unreadCount > 9 ? '9+' : unreadCount}
+                <span
+                  className="inline-flex min-w-[1.35rem] items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-sm font-bold leading-none text-primary-foreground tabular-nums"
+                  aria-hidden="true"
+                >
+                  {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-80 p-0" align="end" forceMount>
-            <div className="flex items-center justify-between border-b p-4">
-              <h4 className="text-sm font-semibold">Notifications</h4>
+          <DropdownMenuContent
+            className="w-[calc(100vw-1.5rem)] max-w-sm p-0"
+            align="end"
+            forceMount
+          >
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <p className="text-base font-semibold text-foreground">Notifications</p>
               {unreadCount > 0 && (
-                <span className="text-xs text-muted-foreground">{unreadCount} new</span>
+                <span className="text-sm font-semibold text-primary tabular-nums">
+                  {unreadCount} unread
+                </span>
               )}
             </div>
             <div className="max-h-80 overflow-y-auto">
               {notifications.length === 0 ? (
-                <div className="p-8 text-center text-sm text-muted-foreground">
-                  No notifications yet
+                <div className="p-6 text-center text-base text-muted-foreground">
+                  No notifications yet.
                 </div>
               ) : (
-                <div className="space-y-1 p-2">
+                <div className="divide-y divide-border">
                   {notifications.slice(0, 5).map((notification) => (
-                    <div 
+                    <button
+                      type="button"
                       key={notification.id}
                       onClick={() => handleNotificationClick(notification.id, notification.is_read)}
-                      className={`flex gap-3 rounded-lg p-3 hover:bg-accent cursor-pointer transition-colors ${
+                      className={`flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-muted/60 ${
                         !notification.is_read ? 'bg-accent/50' : ''
                       }`}
                     >
-                      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${getNotificationIconBg(notification.notification_type)}`}>
+                      <div className="mt-0.5 shrink-0">
                         {getNotificationIcon(notification.notification_type)}
                       </div>
-                      <div className="flex-1 space-y-1">
-                        <p className="text-sm font-medium leading-none">{notification.title}</p>
-                        <p className="text-xs text-muted-foreground line-clamp-2">{notification.message}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-sm font-semibold leading-snug text-foreground">
+                          {notification.title}
+                        </p>
+                        <p className="line-clamp-2 text-sm text-muted-foreground">
+                          {notification.message}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {formatDistanceToNow(new Date(notification.created_at), {
+                            addSuffix: true,
+                          })}
                         </p>
                       </div>
                       {!notification.is_read && (
-                        <div className="flex h-2 w-2 shrink-0 items-center justify-center rounded-full bg-primary mt-2" />
+                        <span className="shrink-0 text-sm font-semibold text-primary">
+                          New
+                        </span>
                       )}
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
             </div>
-            <div className="border-t p-2">
-              <Link href="/dashboard/notifications" className="flex w-full items-center justify-center gap-2 rounded-lg p-2 text-sm font-medium hover:bg-accent transition-colors">
-                View all notifications
+            <div className="border-t border-border p-2">
+              <Link
+                href="/dashboard/notifications"
+                className="flex min-h-11 w-full items-center justify-center rounded-md px-3 text-sm font-semibold text-primary underline underline-offset-4 transition-colors hover:bg-muted"
+              >
+                See all notifications
               </Link>
             </div>
           </DropdownMenuContent>
         </DropdownMenu>
-        
-        {/* Theme toggle */}
-        <ThemeToggle />
-        
-        {/* User menu */}
+
+        <ThemeToggle className="px-2.5 sm:px-3" />
+
+        {/* Account menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button 
-              variant="ghost" 
-              className="relative h-9 w-9 rounded-full ring-2 ring-transparent transition-all hover:ring-primary/20"
+            <Button
+              variant="ghost"
+              className="h-11 gap-2 px-2 text-sm font-semibold"
               aria-label="Account menu"
             >
-              <Avatar className="h-9 w-9">
+              <Avatar className="h-8 w-8 border border-border">
                 <AvatarImage
                   src={user?.profile_picture}
-                  alt={user?.first_name}
+                  alt={user?.first_name || 'Account'}
                 />
-                <AvatarFallback className="gradient-bg text-white text-sm font-medium">
-                  {user?.first_name?.[0]}{user?.last_name?.[0]}
+                <AvatarFallback className="bg-muted text-sm font-semibold text-foreground">
+                  {initials}
                 </AvatarFallback>
               </Avatar>
+              <span className="hidden max-w-[8rem] truncate lg:inline">
+                {user?.first_name || 'Account'}
+              </span>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-64 p-2" align="end" forceMount>
-            <DropdownMenuLabel className="font-normal p-2">
-              <div className="flex items-center gap-3">
-                <Avatar className="h-10 w-10">
-                  <AvatarImage src={user?.profile_picture} alt={user?.first_name} />
-                  <AvatarFallback className="gradient-bg text-white">
-                    {user?.first_name?.[0]}{user?.last_name?.[0]}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex flex-col space-y-0.5">
-                  <p className="text-sm font-medium leading-none">
-                    {user?.first_name} {user?.last_name}
-                  </p>
-                  <p className="text-xs leading-none text-muted-foreground">
-                    {user?.email}
-                  </p>
-                </div>
-              </div>
+          <DropdownMenuContent className="w-64 p-1.5" align="end" forceMount>
+            <DropdownMenuLabel className="p-2.5 font-normal">
+              <p className="truncate text-base font-semibold text-foreground">
+                {user?.first_name} {user?.last_name}
+              </p>
+              <p className="truncate text-sm text-muted-foreground">
+                {user?.email}
+              </p>
             </DropdownMenuLabel>
-            <DropdownMenuSeparator className="my-2" />
-            <DropdownMenuItem asChild className="cursor-pointer gap-2 p-2 rounded-lg">
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
               <Link href="/dashboard/profile">
-                <User className="h-4 w-4" />
-                <span>Profile</span>
+                <User className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Profile and plan</span>
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild className="cursor-pointer gap-2 p-2 rounded-lg">
-              <Link href="/dashboard/settings/providers">
-                <Settings className="h-4 w-4" />
+            <DropdownMenuItem asChild>
+              <Link href="/dashboard/settings">
+                <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Settings</span>
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild className="cursor-pointer gap-2 p-2 rounded-lg">
-              <Link href="/dashboard/settings">
-                <KeyRound className="h-4 w-4" />
-                <span>Change Password</span>
+            <DropdownMenuItem asChild>
+              <Link href="/docs" target="_blank" rel="noreferrer">
+                <HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Help and guides</span>
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem className="cursor-pointer gap-2 p-2 rounded-lg">
-              <HelpCircle className="h-4 w-4" />
-              <span>Help & Support</span>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="my-2" />
-            <DropdownMenuItem 
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
               onClick={logout}
-              className="cursor-pointer gap-2 p-2 rounded-lg text-destructive focus:text-destructive focus:bg-destructive/10"
+              className="text-destructive focus:bg-destructive/10 focus:text-destructive"
             >
-              <LogOut className="h-4 w-4" />
-              <span>Log out</span>
+              <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Sign out</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
