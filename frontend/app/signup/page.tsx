@@ -22,9 +22,7 @@ import Link from 'next/link';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { AxiosError } from 'axios';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
-import { ThemeToggle } from '@/components/ui/theme-toggle';
-import { TextSizeControl } from '@/components/ui/text-size-control';
-import { BrandLogo } from '@/components/brand-logo';
+import { AuthShell } from '@/components/auth/auth-shell';
 
 const signupSchema = z
   .object({
@@ -110,30 +108,17 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <header className="flex items-center justify-end gap-2 px-4 py-3 sm:px-6">
-        <TextSizeControl />
-        <ThemeToggle />
-      </header>
+    <AuthShell maxWidth="lg">
+      <Card className="overflow-hidden rounded-xl shadow-md">
+        <div className="airmail-stripe w-full" aria-hidden="true" />
+        <CardHeader className="space-y-1.5 p-6 pb-4 sm:p-8 sm:pb-4">
+          <CardTitle className="text-2xl font-bold sm:text-3xl">Create your account</CardTitle>
+          <CardDescription className="text-base">
+            Set up a free workspace for your organization.
+          </CardDescription>
+        </CardHeader>
 
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-8">
-        <Link
-          href="/"
-          className="mb-8 inline-flex items-center rounded-md py-1 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <BrandLogo size={40} wordmarkClassName="text-2xl" priority />
-        </Link>
-
-        <Card className="w-full max-w-lg overflow-hidden">
-          <div className="airmail-stripe w-full" aria-hidden="true" />
-          <CardHeader className="space-y-1.5">
-            <CardTitle className="text-2xl font-bold">Create your account</CardTitle>
-            <CardDescription className="text-base">
-              Set up a free workspace for your organization.
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent>
+        <CardContent className="px-6 pb-6 sm:px-8 sm:pb-8">
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
@@ -351,7 +336,7 @@ export default function SignupPage() {
             </form>
           </CardContent>
 
-          <CardFooter className="justify-center border-t border-border bg-muted/30 py-4">
+          <CardFooter className="justify-center border-t border-border bg-muted/30 px-6 py-5 sm:px-8">
             <p className="text-base text-muted-foreground">
               Already have an account?{' '}
               <Link
@@ -362,8 +347,7 @@ export default function SignupPage() {
               </Link>
             </p>
           </CardFooter>
-        </Card>
-      </main>
-    </div>
+      </Card>
+    </AuthShell>
   );
 }

@@ -20,7 +20,7 @@ export function PricingSection() {
       features: [
         'Gmail and Outlook SMTP sending',
         'Up to 500 contacts included',
-        'Template editor',
+        'Reusable template editor',
         'Open and click tracking',
         'Community support',
       ],
@@ -39,7 +39,7 @@ export function PricingSection() {
         'Everything in Starter',
         'Amazon SES and custom SMTP support',
         'Up to 15,000 contacts',
-        'Writing assistance for subject lines and body text',
+        'Writing assistance for subject lines and emails',
         'Scheduled sending by date and time',
         'Priority support',
       ],
@@ -57,7 +57,7 @@ export function PricingSection() {
         'Everything in Pro',
         'Unlimited contact lists',
         '150,000+ monthly emails',
-        'Multiple sending domains with SPF and DKIM checks',
+        'Multiple sending domains with guided DNS checks',
         'Assistant for managing contacts and lists',
         'Dedicated support',
       ],
@@ -68,71 +68,76 @@ export function PricingSection() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-      <div className="max-w-2xl space-y-3">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-2xl text-center space-y-3">
+        <p className="text-sm font-semibold text-primary">Pricing</p>
         <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-          Clear pricing with a free starter plan
+          Simple plans that grow with your list
         </h2>
         <p className="text-base text-muted-foreground sm:text-lg">
-          Pick a plan that fits your contact list. You can change or cancel at any time.
+          Start free with up to 500 contacts. Upgrade or cancel whenever you like.
         </p>
 
         {/* Billing cycle toggle */}
-        <div
-          role="group"
-          aria-label="Billing cycle"
-          className="mt-6 inline-flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted p-1"
-        >
-          <button
-            type="button"
-            aria-pressed={billingCycle === 'monthly'}
-            onClick={() => setBillingCycle('monthly')}
-            className={cn(
-              'min-h-11 rounded-md px-4 py-2 text-base font-semibold transition-colors',
-              billingCycle === 'monthly'
-                ? 'bg-card text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
+        <div className="pt-4">
+          <div
+            role="group"
+            aria-label="Billing cycle"
+            className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-lg border border-border bg-card p-1.5 shadow-xs"
           >
-            Billed monthly
-          </button>
-          <button
-            type="button"
-            aria-pressed={billingCycle === 'yearly'}
-            onClick={() => setBillingCycle('yearly')}
-            className={cn(
-              'min-h-11 rounded-md px-4 py-2 text-base font-semibold transition-colors',
-              billingCycle === 'yearly'
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            Billed yearly (save 20%)
-          </button>
+            <button
+              type="button"
+              aria-pressed={billingCycle === 'monthly'}
+              onClick={() => setBillingCycle('monthly')}
+              className={cn(
+                'min-h-11 rounded-md px-4 py-2 text-base font-semibold transition-colors',
+                billingCycle === 'monthly'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+              )}
+            >
+              Billed monthly
+            </button>
+            <button
+              type="button"
+              aria-pressed={billingCycle === 'yearly'}
+              onClick={() => setBillingCycle('yearly')}
+              className={cn(
+                'min-h-11 rounded-md px-4 py-2 text-base font-semibold transition-colors',
+                billingCycle === 'yearly'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+              )}
+            >
+              Billed yearly · Save 20%
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Cards Grid */}
-      <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="mt-12 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-3 lg:gap-8">
         {plans.map((plan) => {
           const price = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
           return (
             <div
               key={plan.name}
               className={cn(
-                'flex flex-col justify-between rounded-lg border bg-card p-6',
-                plan.highlighted ? 'border-2 border-primary' : 'border-border'
+                'flex flex-col justify-between rounded-xl border bg-card p-6 sm:p-8',
+                plan.highlighted
+                  ? 'border-2 border-primary shadow-md'
+                  : 'border-border shadow-xs'
               )}
             >
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xl font-bold text-foreground">{plan.name}</h3>
+                  <h3 className="text-2xl font-bold text-foreground">{plan.name}</h3>
                   {plan.badge && <Badge variant="default">{plan.badge}</Badge>}
                 </div>
 
                 <p className="text-base text-muted-foreground">{plan.description}</p>
 
-                <div className="flex items-baseline gap-1.5 border-b border-border pb-5">
+                <div className="flex items-baseline gap-1.5 border-y border-border py-5">
                   <span className="text-4xl font-bold tracking-tight text-foreground tabular-nums">
                     {price}
                   </span>
@@ -140,12 +145,12 @@ export function PricingSection() {
                 </div>
 
                 <div className="space-y-3">
-                  <p className="text-sm font-semibold text-muted-foreground">What is included</p>
-                  <ul className="space-y-2.5 text-base">
+                  <p className="text-sm font-semibold text-muted-foreground">Included</p>
+                  <ul className="space-y-3 text-base">
                     {plan.features.map((feature) => (
                       <li key={feature} className="flex items-start gap-2.5">
                         <Check
-                          className="mt-1 h-4 w-4 shrink-0 text-primary"
+                          className="mt-1 h-5 w-5 shrink-0 text-primary"
                           aria-hidden="true"
                         />
                         <span className="text-foreground">{feature}</span>
@@ -155,7 +160,7 @@ export function PricingSection() {
                 </div>
               </div>
 
-              <div className="mt-8 pt-2">
+              <div className="mt-8 pt-4">
                 <Button
                   asChild
                   size="lg"

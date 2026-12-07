@@ -12,11 +12,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadingState } from '@/components/ui/loading-state';
 import { toast } from 'sonner';
-import Link from 'next/link';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
-import { ThemeToggle } from '@/components/ui/theme-toggle';
-import { TextSizeControl } from '@/components/ui/text-size-control';
-import { BrandLogo } from '@/components/brand-logo';
+import { AuthShell } from '@/components/auth/auth-shell';
 
 const resetPasswordSchema = z
   .object({
@@ -83,26 +80,16 @@ function ResetPasswordContent() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <header className="flex items-center justify-end gap-2 px-4 py-3 sm:px-6">
-        <TextSizeControl />
-        <ThemeToggle />
-      </header>
-
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-8">
-        <Link href="/" className="mb-8 inline-flex items-center">
-          <BrandLogo size={40} wordmarkClassName="text-2xl" priority />
-        </Link>
-
-        <Card className="w-full max-w-md overflow-hidden">
-          <div className="airmail-stripe w-full" aria-hidden="true" />
-          <CardHeader className="space-y-1.5">
-            <CardTitle className="text-2xl font-bold">Choose a new password</CardTitle>
-            <CardDescription className="text-base">
-              Enter a new password of at least 8 characters.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+    <AuthShell maxWidth="md">
+      <Card className="overflow-hidden rounded-xl shadow-md">
+        <div className="airmail-stripe w-full" aria-hidden="true" />
+        <CardHeader className="space-y-1.5 p-6 pb-4 sm:p-8 sm:pb-4">
+          <CardTitle className="text-2xl font-bold sm:text-3xl">Choose a new password</CardTitle>
+          <CardDescription className="text-base">
+            Enter a new password of at least 8 characters.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="px-6 pb-6 sm:px-8 sm:pb-8">
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
               <div className="space-y-2">
                 <Label htmlFor="password">New password</Label>
@@ -202,10 +189,9 @@ function ResetPasswordContent() {
                 )}
               </Button>
             </form>
-          </CardContent>
-        </Card>
-      </main>
-    </div>
+        </CardContent>
+      </Card>
+    </AuthShell>
   );
 }
 

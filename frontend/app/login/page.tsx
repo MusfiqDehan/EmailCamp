@@ -22,9 +22,7 @@ import { toast } from 'sonner';
 import Link from 'next/link';
 import type { AxiosError } from 'axios';
 import { Eye, EyeOff, Loader2, AlertTriangle } from 'lucide-react';
-import { ThemeToggle } from '@/components/ui/theme-toggle';
-import { TextSizeControl } from '@/components/ui/text-size-control';
-import { BrandLogo } from '@/components/brand-logo';
+import { AuthShell } from '@/components/auth/auth-shell';
 
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email address'),
@@ -113,30 +111,17 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <header className="flex items-center justify-end gap-2 px-4 py-3 sm:px-6">
-        <TextSizeControl />
-        <ThemeToggle />
-      </header>
+    <AuthShell maxWidth="md">
+      <Card className="overflow-hidden rounded-xl shadow-md">
+        <div className="airmail-stripe w-full" aria-hidden="true" />
+        <CardHeader className="space-y-1.5 p-6 pb-4 sm:p-8 sm:pb-4">
+          <CardTitle className="text-2xl font-bold sm:text-3xl">Sign in to EmailCampaign</CardTitle>
+          <CardDescription className="text-base">
+            Enter your email address and password to sign in to your account.
+          </CardDescription>
+        </CardHeader>
 
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-8">
-        <Link
-          href="/"
-          className="mb-8 inline-flex items-center rounded-md py-1 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <BrandLogo size={40} wordmarkClassName="text-2xl" priority />
-        </Link>
-
-        <Card className="w-full max-w-md overflow-hidden">
-          <div className="airmail-stripe w-full" aria-hidden="true" />
-          <CardHeader className="space-y-1.5">
-            <CardTitle className="text-2xl font-bold">Sign in to EmailCampaign</CardTitle>
-            <CardDescription className="text-base">
-              Enter your email address and password to sign in to your account.
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="space-y-5">
+        <CardContent className="space-y-5 px-6 pb-6 sm:px-8 sm:pb-8">
             {emailNotVerified && (
               <Alert variant="destructive">
                 <AlertTriangle className="h-5 w-5" aria-hidden="true" />
@@ -257,7 +242,7 @@ export default function LoginPage() {
             </form>
           </CardContent>
 
-          <CardFooter className="border-t border-border bg-muted/30 py-4 justify-center">
+          <CardFooter className="justify-center border-t border-border bg-muted/30 px-6 py-5 sm:px-8">
             <p className="text-base text-muted-foreground text-center">
               New to EmailCampaign?{' '}
               <Link
@@ -268,8 +253,7 @@ export default function LoginPage() {
               </Link>
             </p>
           </CardFooter>
-        </Card>
-      </main>
-    </div>
+      </Card>
+    </AuthShell>
   );
 }

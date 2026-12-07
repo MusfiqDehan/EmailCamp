@@ -63,12 +63,12 @@ export const metadata: Metadata = {
 
 export default function DocsPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-background pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
+    <div className="flex min-h-screen flex-col bg-background">
       <SiteNav variant="docs" />
 
       {/* Hero */}
       <section className="border-b border-border bg-card py-12 sm:py-16">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <p className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
             <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Help and guides</span>
@@ -96,7 +96,7 @@ export default function DocsPage() {
 
       {/* Body */}
       <main id="main-content" tabIndex={-1} className="flex-1">
-        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:flex lg:gap-12 lg:px-8 lg:py-16">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:flex lg:gap-12 lg:px-8 lg:py-16">
           <DocsSidebar />
 
           <div className="min-w-0 flex-1">
@@ -1132,7 +1132,7 @@ export default function DocsPage() {
 
       {/* Footer */}
       <footer className="border-t border-border bg-card">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6 lg:px-8">
           <Link href="/" className="inline-flex items-center">
             <BrandLogo size={32} wordmarkClassName="text-lg" />
           </Link>

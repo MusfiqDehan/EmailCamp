@@ -2,14 +2,11 @@
 
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
 import api from '@/config/axios';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { LoadingState } from '@/components/ui/loading-state';
-import { BrandLogo } from '@/components/brand-logo';
-import { ThemeToggle } from '@/components/ui/theme-toggle';
-import { TextSizeControl } from '@/components/ui/text-size-control';
+import { AuthShell } from '@/components/auth/auth-shell';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import type { AxiosError } from 'axios';
 
@@ -46,17 +43,17 @@ function VerifyEmailContent() {
   }, [token]);
 
   return (
-    <Card className="w-full max-w-md overflow-hidden">
+    <Card className="overflow-hidden rounded-xl shadow-md">
       <div className="airmail-stripe w-full" aria-hidden="true" />
-      <CardHeader className="space-y-1.5">
-        <CardTitle className="text-2xl font-bold">Email verification</CardTitle>
+      <CardHeader className="space-y-1.5 p-6 pb-4 sm:p-8 sm:pb-4">
+        <CardTitle className="text-2xl font-bold sm:text-3xl">Email verification</CardTitle>
         <CardDescription className="text-base">
           {status === 'loading' && 'Please wait while we verify your email address.'}
           {status === 'success' && 'Verification complete.'}
           {status === 'error' && 'We could not complete verification.'}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-5 px-6 pb-6 sm:px-8 sm:pb-8">
         {status === 'loading' && <LoadingState label="Verifying your email…" />}
         {status === 'success' && (
           <div className="space-y-5">
@@ -95,19 +92,10 @@ function VerifyEmailContent() {
 
 export default function VerifyEmailPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <header className="flex items-center justify-end gap-2 px-4 py-3 sm:px-6">
-        <TextSizeControl />
-        <ThemeToggle />
-      </header>
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-8">
-        <Link href="/" className="mb-8 inline-flex items-center">
-          <BrandLogo size={40} wordmarkClassName="text-2xl" priority />
-        </Link>
-        <Suspense fallback={<LoadingState label="Verifying your email…" />}>
-          <VerifyEmailContent />
-        </Suspense>
-      </main>
-    </div>
+    <AuthShell maxWidth="md">
+      <Suspense fallback={<LoadingState label="Verifying your email…" />}>
+        <VerifyEmailContent />
+      </Suspense>
+    </AuthShell>
   );
 }

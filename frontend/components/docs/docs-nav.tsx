@@ -95,7 +95,7 @@ export function DocsMobileNav() {
   const activeSection = DOC_SECTIONS.find((section) => section.id === activeId);
 
   return (
-    <div className="sticky top-16 z-30 -mx-4 mb-8 border-b border-border bg-card px-4 py-3 lg:hidden">
+    <div className="sticky top-[4.5rem] z-30 -mx-4 mb-8 border-b border-border bg-card px-4 py-3 sm:-mx-6 sm:px-6 lg:hidden">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}

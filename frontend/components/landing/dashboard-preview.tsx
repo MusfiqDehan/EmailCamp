@@ -3,6 +3,13 @@
 import { CheckCircle2, Clock } from 'lucide-react';
 
 export function DashboardPreview() {
+  const sampleStats = [
+    { label: 'Campaigns', value: '12' },
+    { label: 'Contacts', value: '2,410' },
+    { label: 'Delivered', value: '9,840' },
+    { label: 'Open rate', value: '41%' },
+  ] as const;
+
   const sampleCampaigns = [
     { name: 'March Community Update', status: 'Sent', tone: 'success', recipients: '1,240' },
     { name: 'Spring Event Reminder', status: 'Scheduled', tone: 'warning', recipients: '845' },
@@ -19,38 +26,37 @@ export function DashboardPreview() {
     <figure
       role="img"
       aria-label="Illustration of the EmailCampaign dashboard showing sample campaigns and domain verification status"
-      className="w-full overflow-hidden rounded-lg border border-border bg-card"
+      className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-md"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-3">
-        <span className="text-sm font-semibold text-foreground">EmailCampaign workspace</span>
+      <div className="airmail-stripe w-full" aria-hidden="true" />
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-3 sm:px-5">
+        <span className="text-sm font-semibold text-foreground">
+          EmailCampaign · Overview
+        </span>
         <span className="rounded-md border border-border bg-card px-2.5 py-0.5 text-sm font-medium text-muted-foreground">
-          Sample view
+          Sample workspace
         </span>
       </div>
 
       <div className="space-y-5 p-4 sm:p-6">
-        {/* Sample totals strip */}
-        <div className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-lg border border-border bg-background sm:grid-cols-4 sm:divide-y-0">
-          <div className="p-3.5">
-            <p className="text-sm text-muted-foreground">Campaigns</p>
-            <p className="mt-1 text-xl font-bold text-foreground tabular-nums">12</p>
-          </div>
-          <div className="p-3.5">
-            <p className="text-sm text-muted-foreground">Contacts</p>
-            <p className="mt-1 text-xl font-bold text-foreground tabular-nums">2,410</p>
-          </div>
-          <div className="p-3.5">
-            <p className="text-sm text-muted-foreground">Delivered</p>
-            <p className="mt-1 text-xl font-bold text-foreground tabular-nums">9,840</p>
-          </div>
-          <div className="p-3.5">
-            <p className="text-sm text-muted-foreground">Opened</p>
-            <p className="mt-1 text-xl font-bold text-foreground tabular-nums">41%</p>
-          </div>
+        {/* Spacious 2x2 sample totals grid so numbers never squeeze at any width */}
+        <div className="grid grid-cols-2 gap-3">
+          {sampleStats.map((stat) => (
+            <div
+              key={stat.label}
+              className="rounded-lg border border-border bg-background px-4 py-3.5"
+            >
+              <p className="text-sm font-medium text-muted-foreground">{stat.label}</p>
+              <p className="mt-1 text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                {stat.value}
+              </p>
+            </div>
+          ))}
         </div>
 
         {/* Sample recent campaigns list */}
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <p className="text-sm font-semibold text-muted-foreground">Recent campaigns</p>
           <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-background">
             {sampleCampaigns.map((item) => (
@@ -58,7 +64,7 @@ export function DashboardPreview() {
                 key={item.name}
                 className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="truncate text-base font-semibold text-foreground">{item.name}</p>
                   <p className="text-sm text-muted-foreground tabular-nums">
                     {item.recipients} recipients
@@ -67,8 +73,8 @@ export function DashboardPreview() {
                 <span
                   className={
                     item.tone === 'success'
-                      ? 'inline-flex items-center gap-1.5 rounded-md border border-success/30 bg-success/10 px-2.5 py-0.5 text-sm font-semibold text-success'
-                      : 'inline-flex items-center gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2.5 py-0.5 text-sm font-semibold text-warning'
+                      ? 'inline-flex shrink-0 items-center gap-1.5 rounded-md border border-success/30 bg-success/10 px-2.5 py-0.5 text-sm font-semibold text-success'
+                      : 'inline-flex shrink-0 items-center gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2.5 py-0.5 text-sm font-semibold text-warning'
                   }
                 >
                   {item.tone === 'success' ? (
@@ -84,13 +90,13 @@ export function DashboardPreview() {
         </div>
 
         {/* Sample sending domain checks */}
-        <div className="rounded-lg border border-border bg-background p-4">
+        <div className="space-y-2.5">
           <p className="text-sm font-semibold text-muted-foreground">Sending domain health</p>
-          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-background">
             {sampleChecks.map((check) => (
               <li
                 key={check.label}
-                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
               >
                 <span className="font-medium text-foreground">{check.label}</span>
                 <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-success">

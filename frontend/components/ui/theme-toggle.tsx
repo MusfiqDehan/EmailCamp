@@ -13,7 +13,13 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/config/utils';
 
-export function ThemeToggle({ className }: { className?: string }) {
+export function ThemeToggle({
+  className,
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
   const { setTheme, theme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
 
@@ -25,11 +31,16 @@ export function ThemeToggle({ className }: { className?: string }) {
     return (
       <Button
         variant="ghost"
-        className={cn('h-11 gap-2 px-3 text-sm font-semibold', className)}
+        className={cn(
+          'h-11 min-w-11 gap-2 text-sm font-semibold',
+          compact ? 'px-2.5' : 'px-3',
+          className
+        )}
         aria-label="Appearance"
+        title="Appearance"
       >
         <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="hidden md:inline">Appearance</span>
+        {!compact && <span className="hidden md:inline">Appearance</span>}
       </Button>
     );
   }
@@ -41,15 +52,20 @@ export function ThemeToggle({ className }: { className?: string }) {
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          className={cn('h-11 min-w-11 gap-2 px-3 text-sm font-semibold', className)}
+          className={cn(
+            'h-11 min-w-11 gap-2 text-sm font-semibold',
+            compact ? 'px-2.5' : 'px-3',
+            className
+          )}
           aria-label="Appearance"
+          title="Appearance"
         >
           {isDark ? (
             <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
           ) : (
             <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
           )}
-          <span className="hidden md:inline">Appearance</span>
+          {!compact && <span className="hidden md:inline">Appearance</span>}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

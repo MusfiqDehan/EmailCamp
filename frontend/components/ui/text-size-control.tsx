@@ -73,7 +73,13 @@ export function useTextSize(): [TextSizeOption, (size: TextSizeOption) => void] 
   return [size, updateSize];
 }
 
-export function TextSizeControl({ className }: { className?: string }) {
+export function TextSizeControl({
+  className,
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
   const [size, setSize] = useTextSize();
 
   return (
@@ -81,11 +87,16 @@ export function TextSizeControl({ className }: { className?: string }) {
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          className={cn('h-11 min-w-11 gap-2 px-3 text-sm font-semibold', className)}
+          className={cn(
+            'h-11 min-w-11 gap-2 text-sm font-semibold',
+            compact ? 'px-2.5' : 'px-3',
+            className
+          )}
           aria-label="Text size"
+          title="Text size"
         >
           <Type className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="hidden md:inline">Text size</span>
+          {!compact && <span className="hidden md:inline">Text size</span>}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
