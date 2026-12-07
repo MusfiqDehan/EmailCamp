@@ -14,18 +14,17 @@ export const chartTooltipStyle = {
   contentStyle: {
     backgroundColor: 'hsl(var(--card))',
     border: '1px solid hsl(var(--border))',
-    borderRadius: '0.75rem',
-    boxShadow: '0 4px 12px hsl(var(--foreground) / 0.08)',
+    borderRadius: '0.5rem',
     color: 'hsl(var(--card-foreground))',
-    fontSize: '0.8125rem',
+    fontSize: '0.875rem',
     padding: '0.625rem 0.875rem',
   },
   labelStyle: {
     color: 'hsl(var(--muted-foreground))',
-    fontWeight: 500,
+    fontWeight: 600,
     marginBottom: '0.25rem',
   },
-  cursor: { fill: 'hsl(var(--muted) / 0.4)' },
+  cursor: { fill: 'hsl(var(--muted) / 0.5)' },
 };
 
-export const chartAxisTick = { fill: 'hsl(var(--muted-foreground))', fontSize: 12 };
+export const chartAxisTick = { fill: 'hsl(var(--muted-foreground))', fontSize: 14 };

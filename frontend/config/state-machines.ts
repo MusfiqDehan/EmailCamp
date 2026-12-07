@@ -108,7 +108,7 @@ export const CAMPAIGN_STATES: Record<string, StateDefinition> = {
     label: 'Sent',
     description: 'Campaign dispatch completed.',
     category: 'terminal',
-    variant: 'purple',
+    variant: 'success',
     isTerminal: true,
     recoveryHint: 'Duplicate this campaign to send a new copy.',
   },
@@ -166,7 +166,7 @@ export const DELIVERY_LOG_STATES: Record<string, StateDefinition> = {
     label: 'Clicked',
     description: 'Recipient clicked a tracked link.',
     category: 'active',
-    variant: 'purple',
+    variant: 'default',
   },
   UNSUBSCRIBED: {
     key: 'UNSUBSCRIBED',
@@ -321,7 +321,7 @@ export const SENDER_EMAIL_STATES: Record<string, StateDefinition> = {
   },
   DOMAIN_UNAVAILABLE: {
     key: 'DOMAIN_UNAVAILABLE',
-    label: 'Domain Unavailable',
+    label: 'Domain unavailable',
     description: 'Parent sending domain is not verified or is suspended.',
     category: 'paused',
     variant: 'warning',
@@ -340,7 +340,7 @@ export const TEMPLATE_APPROVAL_STATES: Record<string, StateDefinition> = {
   },
   PENDING_APPROVAL: {
     key: 'PENDING_APPROVAL',
-    label: 'Pending Approval',
+    label: 'Pending approval',
     description: 'Awaiting platform administrator review.',
     category: 'pending',
     variant: 'warning',
@@ -455,7 +455,7 @@ export const MAILBOX_SYNC_STATES: Record<string, StateDefinition> = {
   },
   ERROR: {
     key: 'ERROR',
-    label: 'Sync Error',
+    label: 'Sync error',
     description: 'Last mailbox sync failed.',
     category: 'error',
     variant: 'destructive',
@@ -481,7 +481,7 @@ export const ORGANIZATION_STATES: Record<string, StateDefinition> = {
   },
   SUSPENDED: {
     key: 'SUSPENDED',
-    label: 'Email Suspended',
+    label: 'Email suspended',
     description: 'Sending privileges suspended while workspace remains readable.',
     category: 'suspended',
     variant: 'warning',
@@ -500,17 +500,17 @@ export const ORGANIZATION_STATES: Record<string, StateDefinition> = {
 export const NOTIFICATION_TYPE_STATES: Record<string, StateDefinition> = {
   TEMPLATE_UPDATE: {
     key: 'TEMPLATE_UPDATE',
-    label: 'Template Update',
-    description: 'A global template you use has a newer version.',
+    label: 'Template update',
+    description: 'A shared template you use has a newer version.',
     category: 'pending',
     variant: 'info',
   },
   APPROVAL_REQUEST: {
     key: 'APPROVAL_REQUEST',
-    label: 'Approval Request',
-    description: 'A global template was submitted for review.',
+    label: 'Approval request',
+    description: 'A shared template was submitted for review.',
     category: 'pending',
-    variant: 'purple',
+    variant: 'warning',
   },
   APPROVAL_APPROVED: {
     key: 'APPROVAL_APPROVED',
@@ -528,14 +528,14 @@ export const NOTIFICATION_TYPE_STATES: Record<string, StateDefinition> = {
   },
   CAMPAIGN_SENT: {
     key: 'CAMPAIGN_SENT',
-    label: 'Campaign Sent',
+    label: 'Campaign sent',
     description: 'Campaign finished dispatching.',
     category: 'active',
-    variant: 'purple',
+    variant: 'success',
   },
   CONTACT_ADDED: {
     key: 'CONTACT_ADDED',
-    label: 'Contact Added',
+    label: 'Contact added',
     description: 'New subscriber added to your audience.',
     category: 'active',
     variant: 'success',

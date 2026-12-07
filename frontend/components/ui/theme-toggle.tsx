@@ -7,13 +7,14 @@ import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/config/utils';
 
 export function ThemeToggle({ className }: { className?: string }) {
-  const { setTheme, theme } = useTheme();
+  const { setTheme, theme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
 
   React.useEffect(() => {
@@ -22,89 +23,58 @@ export function ThemeToggle({ className }: { className?: string }) {
 
   if (!mounted) {
     return (
-      <Button variant="ghost" size="icon" className={cn("h-9 w-9", className)} aria-label="Toggle theme">
-        <span className="h-5 w-5" aria-hidden="true" />
+      <Button
+        variant="ghost"
+        className={cn('h-11 gap-2 px-3 text-sm font-semibold', className)}
+        aria-label="Appearance"
+      >
+        <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="hidden md:inline">Appearance</span>
       </Button>
     );
   }
 
+  const isDark = resolvedTheme === 'dark';
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          className={cn(
-            "h-9 w-9 rounded-full transition-all hover:bg-accent hover:scale-105",
-            className
-          )}
+        <Button
+          variant="ghost"
+          className={cn('h-11 gap-2 px-3 text-sm font-semibold', className)}
+          aria-label="Appearance"
         >
-          <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-          <Moon className="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-          <span className="sr-only">Toggle theme</span>
+          {isDark ? (
+            <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
+          )}
+          <span className="hidden md:inline">Appearance</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="animate-slide-down">
-        <DropdownMenuItem 
-          onClick={() => setTheme('light')}
-          className={cn("gap-2 cursor-pointer", theme === 'light' && "bg-accent")}
+      <DropdownMenuContent align="end">
+        <DropdownMenuRadioGroup
+          value={theme || 'light'}
+          onValueChange={(value) => setTheme(value)}
         >
-          <Sun className="h-4 w-4" />
-          <span>Light</span>
-        </DropdownMenuItem>
-        <DropdownMenuItem 
-          onClick={() => setTheme('dark')}
-          className={cn("gap-2 cursor-pointer", theme === 'dark' && "bg-accent")}
-        >
-          <Moon className="h-4 w-4" />
-          <span>Dark</span>
-        </DropdownMenuItem>
-        <DropdownMenuItem 
-          onClick={() => setTheme('system')}
-          className={cn("gap-2 cursor-pointer", theme === 'system' && "bg-accent")}
-        >
-          <Monitor className="h-4 w-4" />
-          <span>System</span>
-        </DropdownMenuItem>
+          <DropdownMenuRadioItem value="light" className="gap-2">
+            <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Light</span>
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark" className="gap-2">
+            <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Dark</span>
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="system" className="gap-2">
+            <Monitor className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Match my device</span>
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-// Simple toggle button version (no dropdown)
 export function ThemeToggleSimple({ className }: { className?: string }) {
-  const { setTheme, resolvedTheme } = useTheme();
-  const [mounted, setMounted] = React.useState(false);
-
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) {
-    return (
-      <Button variant="ghost" size="icon" className={cn("h-9 w-9", className)} aria-label="Toggle theme">
-        <span className="h-5 w-5" aria-hidden="true" />
-      </Button>
-    );
-  }
-
-  const toggleTheme = () => {
-    setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
-  };
-
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      onClick={toggleTheme}
-      className={cn(
-        "h-9 w-9 rounded-full transition-all hover:bg-accent hover:scale-105 active:scale-95",
-        className
-      )}
-    >
-      <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-      <Moon className="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-      <span className="sr-only">Toggle theme</span>
-    </Button>
-  );
+  return <ThemeToggle className={className} />;
 }

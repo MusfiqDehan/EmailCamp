@@ -17,7 +17,7 @@ export function BottomNavBar({
     <nav
       aria-label={label}
       className={cn(
-        'fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 backdrop-blur-xl supports-[backdrop-filter]:bg-background/80 lg:hidden',
+        'fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card lg:hidden',
         'pb-[env(safe-area-inset-bottom,0px)]',
         className
       )}
@@ -49,8 +49,8 @@ export function BottomNavItem({
   ariaControls,
 }: BottomNavItemProps) {
   const className = cn(
-    'flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-center text-xs font-medium leading-tight touch-manipulation',
-    'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+    'flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-center text-sm font-medium leading-tight touch-manipulation',
+    'transition-colors focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring',
     active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
   );
 
