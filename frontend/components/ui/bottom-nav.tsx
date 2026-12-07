@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/config/utils';
@@ -22,7 +23,16 @@ export function BottomNavBar({
         className
       )}
     >
-      <div className="flex min-h-16 items-stretch justify-around px-0.5">{children}</div>
+      <div
+        className={cn(
+          'w-full overflow-x-auto overscroll-x-contain scroll-smooth',
+          '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+        )}
+      >
+        <div className="flex min-h-16 w-max min-w-full items-stretch justify-start gap-1 px-2">
+          {children}
+        </div>
+      </div>
     </nav>
   );
 }
@@ -36,6 +46,7 @@ type BottomNavItemProps = {
   ariaExpanded?: boolean;
   ariaHasPopup?: boolean | 'dialog' | 'menu';
   ariaControls?: string;
+  className?: string;
 };
 
 export function BottomNavItem({
@@ -47,23 +58,44 @@ export function BottomNavItem({
   ariaExpanded,
   ariaHasPopup,
   ariaControls,
+  className: extraClassName,
 }: BottomNavItemProps) {
+  const itemRef = useRef<HTMLAnchorElement | HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (active && itemRef.current) {
+      itemRef.current.scrollIntoView({
+        behavior: 'smooth',
+        inline: 'nearest',
+        block: 'nearest',
+      });
+    }
+  }, [active]);
+
   const className = cn(
-    'flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-center text-sm font-medium leading-tight tracking-tight touch-manipulation',
+    'relative flex min-h-16 min-w-[4.75rem] shrink-0 flex-col items-center justify-center gap-1 px-3 py-1.5 text-center text-sm font-medium leading-tight tracking-tight whitespace-nowrap touch-manipulation',
     'transition-colors focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring',
-    active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+    active ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+    extraClassName
   );
 
   const content = (
     <>
+      {active && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-2 top-0 h-0.5 rounded-full bg-primary"
+        />
+      )}
       <Icon className={cn('h-5 w-5 shrink-0', active && 'stroke-[2.25]')} aria-hidden="true" />
-      <span className={cn('line-clamp-2 max-w-full', active && 'font-semibold')}>{label}</span>
+      <span className={cn(active && 'font-semibold')}>{label}</span>
     </>
   );
 
   if (href) {
     return (
       <Link
+        ref={itemRef as React.RefObject<HTMLAnchorElement>}
         href={href}
         onClick={onClick}
         className={className}
@@ -76,6 +108,7 @@ export function BottomNavItem({
 
   return (
     <button
+      ref={itemRef as React.RefObject<HTMLButtonElement>}
       type="button"
       onClick={onClick}
       className={className}

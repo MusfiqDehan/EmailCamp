@@ -65,9 +65,26 @@ export const useRealtimeUpdates = () => {
 
   // WebSocket connection management
   const connectWebSocket = useCallback(() => {
-    // Close existing connection if any
+    if (reconnectTimeoutRef.current) {
+      clearTimeout(reconnectTimeoutRef.current);
+      reconnectTimeoutRef.current = null;
+    }
+
+    // Close existing connection cleanly if any
     if (wsRef.current) {
-      wsRef.current.close();
+      const prev = wsRef.current;
+      prev.onmessage = null;
+      prev.onerror = null;
+      prev.onclose = null;
+      if (prev.readyState === WebSocket.CONNECTING) {
+        prev.onopen = () => prev.close(1000, 'Replaced connection');
+      } else if (prev.readyState === WebSocket.OPEN) {
+        prev.onopen = null;
+        prev.close(1000, 'Replaced connection');
+      } else {
+        prev.onopen = null;
+      }
+      wsRef.current = null;
     }
 
     try {
@@ -82,14 +99,19 @@ export const useRealtimeUpdates = () => {
 
       // Create WebSocket connection with auth token
       const ws = new WebSocket(`${WS_URL}/ws/notifications/?token=${accessToken}`);
-      
+
       ws.onopen = () => {
+        if (wsRef.current !== ws) {
+          ws.close(1000, 'Stale connection');
+          return;
+        }
         setConnectionState('connected');
         setError(null);
         reconnectAttemptsRef.current = 0;
       };
 
       ws.onmessage = (event) => {
+        if (wsRef.current !== ws) return;
         try {
           const message: RealtimeMessage = JSON.parse(event.data);
 
@@ -97,16 +119,16 @@ export const useRealtimeUpdates = () => {
             broadcastCampaignUpdate(message.data as CampaignStatusUpdate);
           }
         } catch (err) {
-          console.error('Failed to parse WebSocket message:', err);
+          console.warn('Failed to parse WebSocket message:', err);
         }
       };
 
       ws.onerror = () => {
-        setConnectionState('error');
-        setError('WebSocket connection error');
+        if (wsRef.current !== ws) return;
       };
 
       ws.onclose = (event) => {
+        if (wsRef.current !== ws) return;
         // Attempt to reconnect if not a manual close
         if (event.code !== 1000 && reconnectAttemptsRef.current < MAX_RECONNECT_ATTEMPTS) {
           reconnectAttemptsRef.current += 1;
@@ -114,17 +136,16 @@ export const useRealtimeUpdates = () => {
           reconnectTimeoutRef.current = setTimeout(() => {
             connectWebSocket();
           }, RECONNECT_DELAY);
-        } else if (reconnectAttemptsRef.current >= MAX_RECONNECT_ATTEMPTS) {
+        } else if (event.code !== 1000 && reconnectAttemptsRef.current >= MAX_RECONNECT_ATTEMPTS) {
           setConnectionState('error');
-          setError('Failed to connect to real-time service. Please refresh the page.');
+          setError('Real-time updates temporarily unavailable. Refresh to reconnect.');
         } else {
           setConnectionState('disconnected');
         }
       };
 
       wsRef.current = ws;
-    } catch (err) {
-      console.error('Failed to create WebSocket connection:', err);
+    } catch {
       setConnectionState('error');
       setError('Failed to establish real-time connection');
     }
@@ -138,11 +159,23 @@ export const useRealtimeUpdates = () => {
     return () => {
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
+        reconnectTimeoutRef.current = null;
       }
-      
+
       if (wsRef.current) {
-        wsRef.current.close(1000); // Normal closure
+        const current = wsRef.current;
         wsRef.current = null;
+        current.onmessage = null;
+        current.onerror = null;
+        current.onclose = null;
+        if (current.readyState === WebSocket.CONNECTING) {
+          current.onopen = () => current.close(1000, 'Closed before ready');
+        } else if (current.readyState === WebSocket.OPEN) {
+          current.onopen = null;
+          current.close(1000, 'Normal closure');
+        } else {
+          current.onopen = null;
+        }
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

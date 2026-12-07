@@ -179,17 +179,20 @@ export function getTenantNavGroups(isOrgAdmin: boolean): NavGroup[] {
       title: 'Sending domains',
       href: '/dashboard/domains',
       icon: Globe,
+      shortTitle: 'Domains',
     },
     {
       title: 'Sender emails',
       href: '/dashboard/sender-emails',
       icon: AtSign,
+      shortTitle: 'Senders',
     },
     ...(isOrgAdmin ? orgAdminItems : []),
     {
       title: 'Settings',
       href: '/dashboard/settings',
       icon: Settings,
+      shortTitle: 'Settings',
     },
   ];
 

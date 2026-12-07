@@ -125,7 +125,11 @@ CHANNEL_LAYERS = {
     'default': {
         'BACKEND': 'channels_redis.core.RedisChannelLayer',
         'CONFIG': {
-            "hosts": [f"redis://:{config('REDIS_PASSWORD')}@{REDIS_HOST}:6379/0"],
+            "hosts": [{
+                "address": f"redis://:{config('REDIS_PASSWORD')}@{REDIS_HOST}:6379/0",
+                "socket_timeout": 30,
+                "socket_connect_timeout": 5,
+            }],
         },
     },
 }
