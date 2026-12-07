@@ -78,7 +78,7 @@ export function SiteNav({ variant = 'home' }: SiteNavProps) {
 
           <nav
             aria-label="Primary"
-            className="hidden items-center gap-6 lg:flex"
+            className="hidden items-center gap-4 lg:flex xl:gap-6"
           >
             {marketingLinks.map((link) => {
               const active = isLinkActive(link.href, link.hash);
@@ -87,7 +87,7 @@ export function SiteNav({ variant = 'home' }: SiteNavProps) {
                   key={link.href}
                   href={link.href}
                   className={cn(
-                    'rounded-md px-2 py-2 text-base font-medium transition-colors hover:text-foreground',
+                    'whitespace-nowrap rounded-md px-2 py-2 text-base font-medium transition-colors hover:text-foreground',
                     active ? 'font-semibold text-primary' : 'text-muted-foreground'
                   )}
                   aria-current={active ? 'page' : undefined}

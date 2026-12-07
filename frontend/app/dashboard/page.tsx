@@ -119,7 +119,7 @@ export default function DashboardPage() {
   const checklistSteps = [
     {
       label: 'Add your contacts',
-      description: 'Import a CSV file or add people one by one.',
+      description: 'Upload a spreadsheet (CSV) or add people one by one.',
       href: '/dashboard/contacts/import',
       done: totalContacts > 0,
     },
@@ -215,14 +215,9 @@ export default function DashboardPage() {
 
       {/* Summary strip */}
       <section aria-label="Account totals">
-        <dl className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-          {summaryItems.map((item, idx) => (
-            <div
-              key={item.label}
-              className={`p-5 sm:p-6 ${
-                idx < 2 ? 'sm:border-b lg:border-b-0' : ''
-              } ${idx % 2 === 0 ? 'sm:border-r lg:border-r-0' : ''}`}
-            >
+        <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+          {summaryItems.map((item) => (
+            <div key={item.label} className="bg-card p-5 sm:p-6">
               <dt className="text-sm font-semibold text-muted-foreground">{item.label}</dt>
               <dd className="mt-1.5 text-3xl font-bold tracking-tight text-foreground tabular-nums">
                 {item.value}

@@ -6,13 +6,11 @@ import { Providers } from "@/components/providers";
 const atkinsonSans = Atkinson_Hyperlegible_Next({
   variable: "--font-atkinson",
   subsets: ["latin"],
-  weight: ["400", "600", "700"],
 });
 
 const atkinsonMono = Atkinson_Hyperlegible_Mono({
   variable: "--font-atkinson-mono",
   subsets: ["latin"],
-  weight: ["400", "600", "700"],
 });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://emailcampaign.musfiqdehan.com";

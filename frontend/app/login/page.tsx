@@ -132,7 +132,7 @@ export default function LoginPage() {
           <CardHeader className="space-y-1.5">
             <CardTitle className="text-2xl font-bold">Sign in to EmailCampaign</CardTitle>
             <CardDescription className="text-base">
-              Enter your email address and password to open your workspace.
+              Enter your email address and password to sign in to your account.
             </CardDescription>
           </CardHeader>
 

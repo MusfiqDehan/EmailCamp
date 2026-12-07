@@ -12,7 +12,7 @@ function ThemedSonnerToaster() {
       theme={resolvedTheme === 'dark' ? 'dark' : 'light'}
       richColors
       closeButton
-      position="top-right"
+      position="bottom-right"
     />
   );
 }

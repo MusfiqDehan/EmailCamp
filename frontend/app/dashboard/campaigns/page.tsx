@@ -206,7 +206,7 @@ export default function CampaignsPage() {
 
                 return (
                   <TableRow key={campaign.id}>
-                    <TableCell className="min-w-[12rem] max-w-md">
+                    <TableCell className="max-w-sm">
                       <div className="min-w-0 space-y-1">
                         <Link
                           href={`/dashboard/campaigns/${campaign.id}`}
@@ -214,9 +214,11 @@ export default function CampaignsPage() {
                         >
                           {campaign.name}
                         </Link>
-                        <p className="truncate text-sm text-muted-foreground">
-                          {campaign.subject || 'No subject set'}
-                        </p>
+                        {campaign.subject && (
+                          <p className="truncate text-sm text-muted-foreground">
+                            {campaign.subject}
+                          </p>
+                        )}
                         <p className="text-sm text-muted-foreground tabular-nums sm:hidden">
                           {recipients.toLocaleString()} recipients · {createdDate}
                         </p>

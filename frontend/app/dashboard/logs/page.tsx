@@ -19,17 +19,10 @@ import {
   RefreshCw,
   Forward,
   Mail,
-  CheckCircle,
-  XCircle,
-  AlertTriangle,
-  TrendingUp,
-  MousePointerClick,
   ChevronLeft,
   ChevronRight,
   Calendar,
   BarChart3,
-  Send,
-  PieChart,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
@@ -317,241 +310,134 @@ export default function DeliveryLogsPage() {
         />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-semibold text-muted-foreground">
-                  Total emails
-                </CardTitle>
-                <Mail
-                  className="h-4 w-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-foreground tabular-nums">
-                  {isAnalyticsLoading
-                    ? '…'
-                    : (analytics?.total_emails ?? 0).toLocaleString()}
-                </div>
-              </CardContent>
-            </Card>
+          {/* Plain-language summary strip matching Home */}
+          {(() => {
+            const totalEmails = analytics?.total_emails ?? 0;
+            const deliveredCount = analytics?.delivery_rates?.DELIVERED?.count ?? 0;
+            const deliveryRate =
+              analytics?.engagement_rates?.delivery_rate ??
+              analytics?.delivery_rates?.DELIVERED?.percentage ??
+              0;
+            const openRate = analytics?.engagement_rates?.open_rate ?? 0;
+            const uniqueOpens = analytics?.engagement_rates?.unique_opens ?? 0;
+            const totalClicks = analytics?.engagement_rates?.total_clicks ?? 0;
+            const failedCount = analytics?.delivery_rates?.FAILED?.count ?? 0;
+            const bouncedCount =
+              (analytics?.engagement_rates?.hard_bounces ?? 0) +
+              (analytics?.engagement_rates?.soft_bounces ?? 0);
+            const complaintsCount = analytics?.engagement_rates?.complaints ?? 0;
+            const notDelivered = failedCount + bouncedCount;
+            const statusEntries = analytics?.delivery_rates
+              ? Object.entries(analytics.delivery_rates).filter(([, item]) => item.count > 0)
+              : [];
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-semibold text-muted-foreground">
-                  Delivered
-                </CardTitle>
-                <CheckCircle
-                  className="h-4 w-4 shrink-0 text-success"
-                  aria-hidden="true"
-                />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-success tabular-nums">
-                  {isAnalyticsLoading
-                    ? '…'
-                    : `${analytics?.delivery_rates?.DELIVERED?.percentage || 0}%`}
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-                  {(
-                    analytics?.delivery_rates?.DELIVERED?.count || 0
-                  ).toLocaleString()}{' '}
-                  emails
-                </p>
-              </CardContent>
-            </Card>
+            return (
+              <>
+                <section aria-label="Report summary">
+                  <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="bg-card p-5">
+                      <dt className="text-sm font-semibold text-muted-foreground">Total emails</dt>
+                      <dd className="mt-1.5 text-3xl font-bold text-foreground tabular-nums">
+                        {isAnalyticsLoading ? '…' : totalEmails.toLocaleString()}
+                      </dd>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        In selected time range
+                      </p>
+                    </div>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-semibold text-muted-foreground">
-                  Open rate
-                </CardTitle>
-                <TrendingUp
-                  className="h-4 w-4 shrink-0 text-info"
-                  aria-hidden="true"
-                />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-info tabular-nums">
-                  {isAnalyticsLoading
-                    ? '…'
-                    : `${analytics?.engagement_rates?.open_rate || 0}%`}
-                </div>
-              </CardContent>
-            </Card>
+                    <div className="bg-card p-5">
+                      <dt className="text-sm font-semibold text-muted-foreground">Delivered</dt>
+                      <dd className="mt-1.5 text-3xl font-bold text-success tabular-nums">
+                        {isAnalyticsLoading ? '…' : `${deliveryRate}%`}
+                      </dd>
+                      <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                        {deliveredCount.toLocaleString()} reached inboxes
+                      </p>
+                    </div>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-semibold text-muted-foreground">
-                  Click rate
-                </CardTitle>
-                <MousePointerClick
-                  className="h-4 w-4 shrink-0 text-primary"
-                  aria-hidden="true"
-                />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-primary tabular-nums">
-                  {isAnalyticsLoading
-                    ? '…'
-                    : `${analytics?.engagement_rates?.click_rate || 0}%`}
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-                  {(
-                    analytics?.engagement_rates?.total_clicks ?? 0
-                  ).toLocaleString()}{' '}
-                  total clicks
-                </p>
-              </CardContent>
-            </Card>
-          </div>
+                    <div className="bg-card p-5">
+                      <dt className="text-sm font-semibold text-muted-foreground">Opened</dt>
+                      <dd className="mt-1.5 text-3xl font-bold text-primary tabular-nums">
+                        {isAnalyticsLoading ? '…' : `${openRate}%`}
+                      </dd>
+                      <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                        {uniqueOpens.toLocaleString()} opens · {totalClicks.toLocaleString()} link clicks
+                      </p>
+                    </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-semibold text-muted-foreground">
-                  Bounce rate
-                </CardTitle>
-                <AlertTriangle
-                  className="h-4 w-4 shrink-0 text-warning"
-                  aria-hidden="true"
-                />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-warning tabular-nums">
-                  {isAnalyticsLoading
-                    ? '…'
-                    : `${analytics?.engagement_rates?.bounce_rate || 0}%`}
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-                  Hard{' '}
-                  {(
-                    analytics?.engagement_rates?.hard_bounces ?? 0
-                  ).toLocaleString()}{' '}
-                  · Soft{' '}
-                  {(
-                    analytics?.engagement_rates?.soft_bounces ?? 0
-                  ).toLocaleString()}
-                </p>
-              </CardContent>
-            </Card>
+                    <div className="bg-card p-5">
+                      <dt className="text-sm font-semibold text-muted-foreground">
+                        Could not deliver
+                      </dt>
+                      <dd
+                        className={`mt-1.5 text-3xl font-bold tabular-nums ${
+                          notDelivered > 0 ? 'text-destructive' : 'text-foreground'
+                        }`}
+                      >
+                        {isAnalyticsLoading ? '…' : notDelivered.toLocaleString()}
+                      </dd>
+                      <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                        {failedCount.toLocaleString()} failed · {bouncedCount.toLocaleString()} bounced
+                        {complaintsCount > 0 ? ` · ${complaintsCount.toLocaleString()} spam` : ''}
+                      </p>
+                    </div>
+                  </dl>
+                </section>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-semibold text-muted-foreground">
-                  Complaint rate
-                </CardTitle>
-                <XCircle
-                  className="h-4 w-4 shrink-0 text-destructive"
-                  aria-hidden="true"
-                />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-destructive tabular-nums">
-                  {isAnalyticsLoading
-                    ? '…'
-                    : `${analytics?.engagement_rates?.complaint_rate || 0}%`}
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-                  {(
-                    analytics?.engagement_rates?.complaints ?? 0
-                  ).toLocaleString()}{' '}
-                  complaints
-                </p>
-              </CardContent>
-            </Card>
+                {/* Delivery breakdown & optional multi-provider comparison */}
+                {!isAnalyticsLoading && analytics && totalEmails > 0 && (
+                  <div
+                    className={`grid grid-cols-1 gap-4 ${
+                      analytics.provider_stats && analytics.provider_stats.length > 1
+                        ? 'lg:grid-cols-2'
+                        : ''
+                    }`}
+                  >
+                    <Card className="min-w-0">
+                      <CardHeader>
+                        <CardTitle className="text-lg">What happened to your emails</CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        {statusEntries.length > 0 && (
+                          <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-background">
+                            {statusEntries.map(([statusKey, item]) => (
+                              <li
+                                key={statusKey}
+                                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-base"
+                              >
+                                <StatusBadge domain="delivery_log" status={statusKey} />
+                                <span className="font-semibold text-foreground tabular-nums">
+                                  {item.count.toLocaleString()} ({item.percentage}%)
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {statusEntries.length > 1 && (
+                          <div className="min-w-0 w-full">
+                            <DeliveryStatusChart data={analytics.delivery_rates} />
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-semibold text-muted-foreground">
-                  Unique opens
-                </CardTitle>
-                <Eye
-                  className="h-4 w-4 shrink-0 text-info"
-                  aria-hidden="true"
-                />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-info tabular-nums">
-                  {isAnalyticsLoading
-                    ? '…'
-                    : (
-                        analytics?.engagement_rates?.unique_opens ?? 0
-                      ).toLocaleString()}
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-                  {(
-                    analytics?.engagement_rates?.total_opens ?? 0
-                  ).toLocaleString()}{' '}
-                  total opens
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-semibold text-muted-foreground">
-                  Delivery rate
-                </CardTitle>
-                <Send
-                  className="h-4 w-4 shrink-0 text-success"
-                  aria-hidden="true"
-                />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-success tabular-nums">
-                  {isAnalyticsLoading
-                    ? '…'
-                    : `${analytics?.engagement_rates?.delivery_rate || 0}%`}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Performance Charts */}
-          {!isAnalyticsLoading && analytics && analytics.total_emails > 0 && (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <Card className="min-w-0">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-lg">
-                    <PieChart
-                      className="h-5 w-5 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <span>Delivery status breakdown</span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="min-w-0 w-full">
-                    <DeliveryStatusChart data={analytics.delivery_rates} />
+                    {analytics.provider_stats && analytics.provider_stats.length > 1 && (
+                      <Card className="min-w-0">
+                        <CardHeader>
+                          <CardTitle className="text-lg">Provider comparison</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="min-w-0 w-full">
+                            <ProviderPerformanceChart data={analytics.provider_stats} />
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
                   </div>
-                </CardContent>
-              </Card>
-
-              {analytics.provider_stats &&
-                analytics.provider_stats.length > 0 && (
-                  <Card className="min-w-0">
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2 text-lg">
-                        <BarChart3
-                          className="h-5 w-5 shrink-0 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                        <span>Provider comparison</span>
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="min-w-0 w-full">
-                        <ProviderPerformanceChart
-                          data={analytics.provider_stats}
-                        />
-                      </div>
-                    </CardContent>
-                  </Card>
                 )}
-            </div>
-          )}
+              </>
+            );
+          })()}
 
           {/* Provider Stats */}
           {analytics?.provider_stats && analytics.provider_stats.length > 0 && (

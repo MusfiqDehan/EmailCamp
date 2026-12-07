@@ -86,20 +86,20 @@ export function DashboardPreview() {
         {/* Sample sending domain checks */}
         <div className="rounded-lg border border-border bg-background p-4">
           <p className="text-sm font-semibold text-muted-foreground">Sending domain health</p>
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
             {sampleChecks.map((check) => (
-              <div
+              <li
                 key={check.label}
-                className="flex items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
               >
                 <span className="font-medium text-foreground">{check.label}</span>
-                <span className="inline-flex items-center gap-1 font-semibold text-success">
+                <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-success">
                   <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{check.value}</span>
                 </span>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </div>
 

@@ -49,7 +49,7 @@ export function BottomNavItem({
   ariaControls,
 }: BottomNavItemProps) {
   const className = cn(
-    'flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-center text-sm font-medium leading-tight touch-manipulation',
+    'flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-center text-sm font-medium leading-tight tracking-tight touch-manipulation',
     'transition-colors focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring',
     active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
   );

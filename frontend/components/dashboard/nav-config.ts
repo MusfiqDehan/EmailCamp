@@ -71,7 +71,7 @@ export const sendingSettingsItems: NavItem[] = [
     title: 'Sending domains',
     href: '/dashboard/domains',
     icon: Globe,
-    description: 'Verify your own domain with SPF and DKIM records so emails reach the inbox.',
+    description: 'Confirm you own your domain so your emails land in the inbox, not spam.',
   },
   {
     title: 'Sender emails',
@@ -83,7 +83,7 @@ export const sendingSettingsItems: NavItem[] = [
     title: 'Email providers',
     href: '/dashboard/settings/providers',
     icon: Server,
-    description: 'Connect Amazon SES, SMTP, SendGrid, or Brevo to send your emails.',
+    description: 'Connect the email service that sends your campaigns (advanced setup).',
   },
 ];
 

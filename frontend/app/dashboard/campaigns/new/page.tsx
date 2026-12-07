@@ -230,7 +230,7 @@ export default function NewCampaignPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-8">
+    <div className="mx-auto max-w-4xl space-y-6 pb-28">
       <PageHeader
         title="Create a campaign"
         description="Follow the steps below to prepare your email campaign."
@@ -264,7 +264,7 @@ export default function NewCampaignPage() {
 
       {/* Desktop/tablet stepper */}
       <nav aria-label="Campaign steps" className="hidden md:block">
-        <ol className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-card p-3 lg:grid-cols-6">
+        <ol className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-card p-3">
           {WIZARD_STEPS.map((s) => {
             const isCurrent = step === s.id;
             const isDone = step > s.id;

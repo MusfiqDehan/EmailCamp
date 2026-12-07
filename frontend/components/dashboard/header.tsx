@@ -82,7 +82,7 @@ export function Header() {
           type="button"
           variant="ghost"
           onClick={openAssistant}
-          className="h-11 gap-2 px-2.5 text-sm font-semibold sm:px-3"
+          className="h-11 min-w-11 gap-2 px-2.5 text-sm font-semibold sm:px-3"
           aria-label="Assistant"
         >
           <Bot className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -96,7 +96,7 @@ export function Header() {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="relative h-11 gap-2 px-2.5 text-sm font-semibold sm:px-3"
+              className="relative h-11 min-w-11 gap-2 px-2.5 text-sm font-semibold sm:px-3"
               aria-label={
                 unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'
               }
@@ -186,7 +186,7 @@ export function Header() {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-11 gap-2 px-2 text-sm font-semibold"
+              className="h-11 min-w-11 gap-2 px-2 text-sm font-semibold"
               aria-label="Account menu"
             >
               <Avatar className="h-8 w-8 border border-border">

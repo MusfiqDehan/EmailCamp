@@ -37,10 +37,10 @@ export function PageHeader({
           </Button>
         </div>
       )}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-1.5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-[min(100%,18rem)] flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="break-words text-3xl font-bold tracking-tight text-foreground">
               {title}
             </h1>
             {badge}
@@ -53,7 +53,7 @@ export function PageHeader({
         </div>
 
         {actions && (
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5">
             {actions}
           </div>
         )}
