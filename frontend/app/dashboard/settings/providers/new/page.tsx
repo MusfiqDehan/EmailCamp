@@ -5,7 +5,8 @@ import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useRouter } from 'next/navigation';
-import api from '@/config/axios';
+import { createOrgProvider } from '@/features/providers/api';
+import { getApiErrorMessage } from '@/types/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,7 +15,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { PageHeader } from '@/components/ui/page-header';
 import { toast } from 'sonner';
-import type { AxiosError } from 'axios';
 import { Loader2 } from 'lucide-react';
 
 const providerSchema = z.object({
@@ -128,13 +128,12 @@ export default function NewProviderPage() {
         config: config,
       };
 
-      await api.post('/campaigns/org/providers/', payload);
+      await createOrgProvider(payload);
       toast.success('Provider created successfully');
       router.push('/dashboard/settings/providers');
     } catch (error: unknown) {
       console.error('API Error:', error);
-      const axiosError = error as AxiosError<{ detail?: string; error?: string }>;
-      toast.error(axiosError.response?.data?.detail || axiosError.response?.data?.error || 'Failed to create provider');
+      toast.error(getApiErrorMessage(error, 'Failed to create provider'));
     } finally {
       setIsLoading(false);
     }
@@ -295,7 +294,7 @@ export default function NewProviderPage() {
                   <p className="text-sm text-muted-foreground">
                     Optional, but needed for SES open, click, and bounce tracking. Point SNS to{' '}
                     <code className="break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-sm text-foreground">
-                      /api/v1/campaigns/webhooks/ses/
+                      /api/v1/webhooks/ses/
                     </code>
                     .
                   </p>
@@ -318,7 +317,7 @@ export default function NewProviderPage() {
                     <>
                       Configure your SendGrid Event Webhook to{' '}
                       <code className="break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-sm text-foreground">
-                        /api/v1/campaigns/webhooks/sendgrid/
+                        /api/v1/webhooks/sendgrid/
                       </code>{' '}
                       for opens, clicks, and bounces.
                     </>
@@ -326,7 +325,7 @@ export default function NewProviderPage() {
                     <>
                       Configure your Brevo webhook to{' '}
                       <code className="break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-sm text-foreground">
-                        /api/v1/campaigns/webhooks/brevo/
+                        /api/v1/webhooks/brevo/
                       </code>{' '}
                       for opens, clicks, and bounces.
                     </>

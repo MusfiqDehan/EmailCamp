@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import api from '@/config/axios';
+import {
+  deleteOrgProvider,
+  fetchOrgProviders,
+  healthCheckOrgProvider,
+} from '@/features/providers/api';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -66,8 +70,8 @@ export default function ProvidersPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.get('/campaigns/org/providers/');
-      setProviders(response.data.data || []);
+      const data = await fetchOrgProviders<Provider>();
+      setProviders(data);
     } catch (err) {
       const message = getApiErrorMessage(err, 'Could not load your email providers. Check your connection and try again.');
       setError(message);
@@ -85,7 +89,7 @@ export default function ProvidersPage() {
     if (!providerToDelete) return;
     setIsDeleting(true);
     try {
-      await api.delete(`/campaigns/org/providers/${providerToDelete.id}/`);
+      await deleteOrgProvider(providerToDelete.id);
       toast.success('Provider deleted');
       setProviderToDelete(null);
       fetchProviders();
@@ -99,7 +103,7 @@ export default function ProvidersPage() {
   const handleHealthCheck = async (id: string) => {
     setCheckingId(id);
     try {
-      await api.post(`/campaigns/org/providers/${id}/health-check/`);
+      await healthCheckOrgProvider(id);
       toast.success('Health check started');
       await fetchProviders();
     } catch (err) {

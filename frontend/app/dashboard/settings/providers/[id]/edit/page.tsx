@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useRouter, useParams } from 'next/navigation';
-import api from '@/config/axios';
+import { fetchOrgProvider, updateOrgProvider } from '@/features/providers/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,7 +16,6 @@ import { PageHeader } from '@/components/ui/page-header';
 import { LoadingState } from '@/components/ui/loading-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { toast } from 'sonner';
-import type { AxiosError } from 'axios';
 import { Loader2 } from 'lucide-react';
 import { getApiErrorMessage } from '@/config/api-error';
 
@@ -85,9 +84,16 @@ export default function EditProviderPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.get(`/campaigns/org/providers/${id}/`);
-      const provider = response.data.data;
-      const config = provider.config || {};
+      const provider = await fetchOrgProvider<{
+        name: string;
+        provider_type: ProviderFormValues['provider_type'];
+        is_default: boolean;
+        is_active: boolean;
+        config?: Record<string, unknown>;
+      }>(id);
+      const config = (provider.config || {}) as Record<string, unknown>;
+      const asStr = (val: unknown) => (typeof val === 'string' ? val : val != null ? String(val) : '');
+      const asBool = (val: unknown, fallback: boolean) => (typeof val === 'boolean' ? val : fallback);
 
       setProviderType(provider.provider_type);
 
@@ -97,20 +103,20 @@ export default function EditProviderPage() {
         is_default: provider.is_default,
         is_active: provider.is_active,
         auto_health_check: false, // Don't auto-check on load
-        from_email: config.from_email || '',
+        from_email: asStr(config.from_email),
         // SMTP
-        smtp_server: config.smtp_server || '',
-        smtp_port: config.smtp_port?.toString() || '',
-        smtp_username: config.username || '',
+        smtp_server: asStr(config.smtp_server),
+        smtp_port: asStr(config.smtp_port),
+        smtp_username: asStr(config.username),
         smtp_password: '', // Don't populate password for security
-        use_tls: config.use_tls ?? true,
-        use_ssl: config.use_ssl ?? false,
+        use_tls: asBool(config.use_tls, true),
+        use_ssl: asBool(config.use_ssl, false),
         // AWS
-        aws_access_key_id: config.aws_access_key_id || '',
+        aws_access_key_id: asStr(config.aws_access_key_id),
         aws_secret_access_key: '', // Don't populate secret
         aws_session_token: '',
-        region_name: config.region_name || '',
-        configuration_set: config.configuration_set || '',
+        region_name: asStr(config.region_name),
+        configuration_set: asStr(config.configuration_set),
         // API Key based
         api_key: '', // Don't populate API key
       });
@@ -167,13 +173,12 @@ export default function EditProviderPage() {
         config: config,
       };
 
-      await api.patch(`/campaigns/org/providers/${id}/`, payload);
+      await updateOrgProvider(id, payload);
       toast.success('Provider updated successfully');
       router.push('/dashboard/settings/providers');
     } catch (err: unknown) {
       console.error('API Error:', err);
-      const axiosError = err as AxiosError<{ detail?: string; error?: string }>;
-      toast.error(axiosError.response?.data?.detail || axiosError.response?.data?.error || 'Failed to update provider');
+      toast.error(getApiErrorMessage(err, 'Failed to update provider'));
     } finally {
       setIsSaving(false);
     }
@@ -312,7 +317,7 @@ export default function EditProviderPage() {
                     <p className="text-sm text-muted-foreground">
                       Point SNS to{' '}
                       <code className="break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-sm text-foreground">
-                        /api/v1/campaigns/webhooks/ses/
+                        /api/v1/webhooks/ses/
                       </code>
                       .
                     </p>
