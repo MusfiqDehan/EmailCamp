@@ -1,36 +1,29 @@
 /**
  * Newsletter Configuration
- * 
- * Update these values to connect to your backend API.
+ *
+ * Supply your deployment API URL and contact list subscription token.
+ * See `config.example.js` for the template; do not commit live tokens.
  */
 const NEWSLETTER_CONFIG = {
-    // API endpoint for the public subscribe endpoint
-    // API_URL: 'http://localhost:8001/api/v1/campaigns/public/subscribe/',
-    API_URL: 'https://emailcampaign-api.musfiqdehan.com/api/v1/campaigns/public/subscribe/',
-    
-    // The subscription token for your contact list
-    // Each ContactList has a unique subscription_token
-    LIST_TOKEN: 'vk3BVR0zZFUfsnAW61dCUcRxPhrLKfTHRvgmtvTE0luypZvmejjnvD2csbG3zCuO',
-    
-    // Optional: Custom success messages
+    API_URL: 'http://localhost:8001/api/v1/public/subscribe/',
+    LIST_TOKEN: 'REPLACE_WITH_YOUR_CONTACT_LIST_SUBSCRIPTION_TOKEN',
+
     MESSAGES: {
-        success: 'Welcome aboard! 🎉',
+        success: 'Welcome aboard!',
         successWithConfirmation: 'Please check your email to confirm your subscription.',
         alreadySubscribed: 'Thanks! Your information has been updated.',
         error: 'Something went wrong. Please try again.',
         invalidEmail: 'Please enter a valid email address.',
         rateLimited: 'Too many requests. Please wait a moment and try again.',
     },
-    
-    // Optional: Enable/disable features
+
     FEATURES: {
-        showOptionalFields: true,  // Show first name, last name fields
-        animateSuccess: true,      // Animate success message
-        hideFormOnSuccess: false,  // Hide form after successful submission
+        showOptionalFields: true,
+        animateSuccess: true,
+        hideFormOnSuccess: false,
     }
 };
 
-// Freeze config to prevent accidental modifications
 Object.freeze(NEWSLETTER_CONFIG);
 Object.freeze(NEWSLETTER_CONFIG.MESSAGES);
 Object.freeze(NEWSLETTER_CONFIG.FEATURES);
