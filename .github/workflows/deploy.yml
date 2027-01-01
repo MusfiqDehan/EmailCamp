@@ -72,12 +72,13 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements/dev.txt
 
       - name: Run Django system checks
         env:
           DEBUG: "True"
           SECRET_KEY: "ci-test-secret-key-not-for-production"
+          SIGNING_KEY: "ci-test-signing-key-not-for-production"
           POSTGRES_ENGINE: "django.db.backends.postgresql"
           POSTGRES_DB: "test_ecmp"
           POSTGRES_USER: "test_user"
@@ -92,6 +93,7 @@ jobs:
         env:
           DEBUG: "True"
           SECRET_KEY: "ci-test-secret-key-not-for-production"
+          SIGNING_KEY: "ci-test-signing-key-not-for-production"
           POSTGRES_ENGINE: "django.db.backends.postgresql"
           POSTGRES_DB: "test_ecmp"
           POSTGRES_USER: "test_user"
@@ -100,12 +102,13 @@ jobs:
           POSTGRES_PORT: "5432"
           REDIS_HOST: "localhost"
           REDIS_PASSWORD: ""
-        run: python manage.py migrate --check --dry-run 2>/dev/null || python manage.py migrate --noinput
+        run: python manage.py makemigrations --check --dry-run && python manage.py migrate --noinput
 
       - name: Run tests
         env:
           DEBUG: "True"
           SECRET_KEY: "ci-test-secret-key-not-for-production"
+          SIGNING_KEY: "ci-test-signing-key-not-for-production"
           POSTGRES_ENGINE: "django.db.backends.postgresql"
           POSTGRES_DB: "test_ecmp"
           POSTGRES_USER: "test_user"
@@ -114,8 +117,7 @@ jobs:
           POSTGRES_PORT: "5432"
           REDIS_HOST: "localhost"
           REDIS_PASSWORD: ""
-        run: python manage.py test --verbosity=2 --parallel
-        continue-on-error: true
+        run: pytest -q
 
   # ════════════════════════════════════════════════════════════════════════
   # JOB 2: Frontend Build Check
@@ -145,11 +147,9 @@ jobs:
       # directory named "lint"); the project lints via the eslint flat config.
       - name: Lint check
         run: npm run lint
-        continue-on-error: true
 
       - name: Type check
         run: npx tsc --noEmit
-        continue-on-error: true
 
       - name: Build check
         env:
