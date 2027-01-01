@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, ChevronDown } from 'lucide-react';
 import { cn } from '@/config/utils';
-import { DOC_GROUPS, DOC_SECTIONS } from '@/app/docs/sections';
+import { DOC_GROUPS, DOC_SECTIONS } from '@/app/(marketing)/docs/sections';
 
 function useActiveSection() {
   const [activeId, setActiveId] = useState(DOC_SECTIONS[0].id);
