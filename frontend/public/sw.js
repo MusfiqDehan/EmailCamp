@@ -1,27 +1,23 @@
 // Service Worker for Push Notifications
-self.addEventListener('install', (event) => {
-  console.log('[Service Worker] Installing...');
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  console.log('[Service Worker] Activating...');
   event.waitUntil(clients.claim());
 });
 
 // Handle push notifications
 self.addEventListener('push', (event) => {
-  console.log('[Service Worker] Push notification received:', event);
-
   let data = {
     title: 'Campaign Update',
     body: 'Your campaign status has changed',
-    icon: '/icon-192.png',
-    badge: '/badge-72.png',
+    icon: '/apple-touch-icon.png',
+    badge: '/favicon.svg',
     tag: 'campaign-update',
     data: {},
     requireInteraction: false,
-    actions: []
+    actions: [],
   };
 
   if (event.data) {
@@ -34,11 +30,10 @@ self.addEventListener('push', (event) => {
         badge: payload.badge || data.badge,
         tag: payload.tag || data.tag,
         data: payload.data || {},
-        requireInteraction: payload.requireInteraction || false,
-        actions: payload.actions || []
+        requireInteraction: Boolean(payload.requireInteraction),
+        actions: Array.isArray(payload.actions) ? payload.actions : [],
       };
-    } catch (e) {
-      console.error('[Service Worker] Error parsing push data:', e);
+    } catch {
       data.body = event.data.text();
     }
   }
@@ -52,48 +47,45 @@ self.addEventListener('push', (event) => {
     requireInteraction: data.requireInteraction,
     actions: data.actions,
     vibrate: [200, 100, 200],
-    timestamp: Date.now()
+    timestamp: Date.now(),
   });
 
   event.waitUntil(notificationPromise);
 });
 
-// Handle notification clicks
+// Handle notification clicks — restrict strictly to same-origin URLs
 self.addEventListener('notificationclick', (event) => {
-  console.log('[Service Worker] Notification clicked:', event);
   event.notification.close();
 
-  const urlToOpen = event.notification.data?.url || '/dashboard/campaigns';
+  const rawTarget = event.notification.data?.url || '/dashboard/campaigns';
   const baseUrl = self.location.origin;
-  const fullUrl = new URL(urlToOpen, baseUrl).href;
+  let safeUrl = new URL('/dashboard/campaigns', baseUrl).href;
+
+  try {
+    const parsed = new URL(rawTarget, baseUrl);
+    if (parsed.origin === baseUrl) {
+      safeUrl = parsed.href;
+    }
+  } catch {
+    // Fall back to default dashboard route on malformed URL
+  }
 
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true })
-      .then((clientList) => {
-        // Check if there's already a window open with the URL
-        for (let i = 0; i < clientList.length; i++) {
-          const client = clientList[i];
-          if (client.url === fullUrl && 'focus' in client) {
-            return client.focus();
-          }
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (let i = 0; i < clientList.length; i++) {
+        const client = clientList[i];
+        if (client.url === safeUrl && 'focus' in client) {
+          return client.focus();
         }
-        // Open new window if no matching window found
-        if (clients.openWindow) {
-          return clients.openWindow(fullUrl);
-        }
-      })
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(safeUrl);
+      }
+    })
   );
 });
 
-// Handle notification close
-self.addEventListener('notificationclose', (event) => {
-  console.log('[Service Worker] Notification closed:', event);
-});
-
-// Handle messages from the app
 self.addEventListener('message', (event) => {
-  console.log('[Service Worker] Message received:', event.data);
-  
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
