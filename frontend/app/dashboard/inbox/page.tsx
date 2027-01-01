@@ -1,8 +1,25 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import api from '@/config/axios';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { useDebounce } from '@/hooks/useDebounce';
+import {
+  composeMailboxMessage,
+  createMailboxAccount,
+  deleteMailboxMessage,
+  fetchMailboxAccounts,
+  fetchMailboxMessage,
+  fetchMailboxMessages,
+  fetchMailboxStats,
+  syncMailboxAccount,
+  updateMailboxMessage,
+  type EmailAccount,
+  type MailboxMessage,
+  type MailboxStats,
+} from '@/features/inbox/api';
+import { getApiErrorMessage } from '@/types/api';
 import { Button } from '@/components/ui/button';
+import { escapeHtml } from '@/lib/sanitize';
 import {
   Card,
   CardDescription,
@@ -10,27 +27,10 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { PageHeader } from '@/components/ui/page-header';
 import { LoadingState } from '@/components/ui/loading-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { EmptyState } from '@/components/ui/empty-state';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { toast } from 'sonner';
 import {
   Inbox,
@@ -39,73 +39,19 @@ import {
   Plus,
   Mail,
   MailOpen,
-  Star,
   Trash2,
-  Reply,
   Paperclip,
-  ArrowLeft,
   Search,
 } from 'lucide-react';
-import type { AxiosError } from 'axios';
-
-interface EmailAccount {
-  id: string;
-  name: string;
-  email_address: string;
-  account_type: 'GMAIL' | 'AWS_SES' | 'SENDGRID' | 'BREVO' | 'CUSTOM';
-  display_name: string;
-  sync_enabled: boolean;
-  sync_status: string;
-  last_synced_at: string | null;
-  last_sync_error: string;
-  is_default: boolean;
-  unread_count: number;
-}
-
-interface MailboxMessage {
-  id: string;
-  account: string;
-  account_email?: string;
-  account_name?: string;
-  direction: 'INBOUND' | 'OUTBOUND';
-  folder: string;
-  from_address: string;
-  from_name: string;
-  to_addresses: string[];
-  cc_addresses?: string[];
-  subject: string;
-  snippet: string;
-  text_body?: string;
-  html_body?: string;
-  is_read: boolean;
-  is_starred: boolean;
-  sent_at: string | null;
-  received_at: string | null;
-  has_attachments?: boolean;
-  attachments_meta?: {
-    filename?: string;
-    content_type?: string;
-    size?: number;
-  }[];
-  thread_key?: string;
-}
-
-interface MailboxStats {
-  accounts: number;
-  inbox: number;
-  unread: number;
-  sent: number;
-  drafts: number;
-  trash: number;
-}
-
-function unwrapData<T>(payload: unknown): T {
-  if (payload && typeof payload === 'object' && 'data' in payload) {
-    return (payload as { data: T }).data;
-  }
-  return payload as T;
-}
-
+import {
+  ConnectMailboxDialog,
+  type ConnectMailboxFormState,
+} from '@/features/inbox/components/ConnectMailboxDialog';
+import {
+  ComposeReplyDialog,
+  type ComposeMailboxFormState,
+} from '@/features/inbox/components/ComposeReplyDialog';
+import { MessageReaderPane } from '@/features/inbox/components/MessageReaderPane';
 function getProviderLabel(type: EmailAccount['account_type']): string {
   switch (type) {
     case 'GMAIL':
@@ -129,6 +75,8 @@ export default function InboxPage() {
   const [folder, setFolder] = useState('INBOX');
   const [accountFilter, setAccountFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
+  const messageListRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
   const [messagesError, setMessagesError] = useState<string | null>(null);
@@ -138,10 +86,10 @@ export default function InboxPage() {
   const [composeOpen, setComposeOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<MailboxMessage | null>(null);
 
-  const [connectForm, setConnectForm] = useState({
+  const [connectForm, setConnectForm] = useState<ConnectMailboxFormState>({
     name: '',
     email_address: '',
-    account_type: 'GMAIL' as EmailAccount['account_type'],
+    account_type: 'GMAIL',
     display_name: '',
     app_password: '',
     aws_access_key_id: '',
@@ -156,7 +104,7 @@ export default function InboxPage() {
     password: '',
   });
 
-  const [composeForm, setComposeForm] = useState({
+  const [composeForm, setComposeForm] = useState<ComposeMailboxFormState>({
     account_id: '',
     to: '',
     cc: '',
@@ -167,9 +115,8 @@ export default function InboxPage() {
   const fetchAccounts = useCallback(async () => {
     setAccountsError(null);
     try {
-      const res = await api.get('/campaigns/mailbox/accounts/');
-      const data = unwrapData<EmailAccount[]>(res.data);
-      setAccounts(Array.isArray(data) ? data : []);
+      const data = await fetchMailboxAccounts();
+      setAccounts(data);
     } catch (error) {
       console.error(error);
       setAccountsError(
@@ -181,27 +128,27 @@ export default function InboxPage() {
 
   const fetchStats = useCallback(async () => {
     try {
-      const res = await api.get('/campaigns/mailbox/stats/');
-      setStats(unwrapData<MailboxStats>(res.data));
+      const data = await fetchMailboxStats();
+      setStats(data);
     } catch (error) {
       console.error(error);
     }
   }, []);
 
-  const fetchMessages = useCallback(async () => {
+  const fetchMessages = useCallback(async (signal?: AbortSignal) => {
     setIsLoading(true);
     setMessagesError(null);
     try {
       const params = new URLSearchParams();
       params.set('folder', folder);
       if (accountFilter !== 'all') params.set('account_id', accountFilter);
-      if (search) params.set('q', search);
-      const res = await api.get(
-        `/campaigns/mailbox/messages/?${params.toString()}`
-      );
-      const data = unwrapData<{ results: MailboxMessage[] }>(res.data);
-      setMessages(data?.results || []);
+      if (debouncedSearch) params.set('q', debouncedSearch);
+      const data = await fetchMailboxMessages(params, signal);
+      setMessages(data);
     } catch (error) {
+      if ((error as { code?: string; name?: string })?.code === 'ERR_CANCELED' || (error as { name?: string })?.name === 'CanceledError') {
+        return;
+      }
       console.error(error);
       setMessagesError(
         'Could not load your replies. Check your connection and try again.'
@@ -210,7 +157,7 @@ export default function InboxPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [folder, accountFilter, search]);
+  }, [folder, accountFilter, debouncedSearch]);
 
   useEffect(() => {
     fetchAccounts();
@@ -218,15 +165,26 @@ export default function InboxPage() {
   }, [fetchAccounts, fetchStats]);
 
   useEffect(() => {
-    fetchMessages();
+    const controller = new AbortController();
+    fetchMessages(controller.signal);
+    return () => controller.abort();
   }, [fetchMessages]);
+
+  const rowVirtualizer = useVirtualizer({
+    count: messages.length,
+    getScrollElement: () => messageListRef.current,
+    estimateSize: () => 112,
+    overscan: 6,
+  });
 
   const openMessage = async (id: string) => {
     try {
-      const res = await api.get(`/campaigns/mailbox/messages/${id}/`);
-      const msg = unwrapData<MailboxMessage>(res.data);
+      const msg = await fetchMailboxMessage(id);
       setSelected(msg);
-      fetchMessages();
+      // Optimistically mark as read without unmounting/flashing the list
+      setMessages((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, is_read: true } : item))
+      );
       fetchStats();
     } catch (error) {
       console.error(error);
@@ -249,15 +207,14 @@ export default function InboxPage() {
     setIsSyncing(true);
     try {
       for (const account of targets) {
-        await api.post(`/campaigns/mailbox/accounts/${account.id}/sync/`);
+        await syncMailboxAccount(account.id);
       }
       toast.success('Mailbox synced');
       await fetchMessages();
       await fetchAccounts();
       await fetchStats();
     } catch (error) {
-      const axiosError = error as AxiosError<{ message?: string }>;
-      toast.error(axiosError.response?.data?.message || 'Sync failed');
+      toast.error(getApiErrorMessage(error, 'Sync failed'));
     } finally {
       setIsSyncing(false);
     }
@@ -318,7 +275,7 @@ export default function InboxPage() {
         };
       }
 
-      await api.post('/campaigns/mailbox/accounts/', {
+      await createMailboxAccount({
         name: connectForm.name || connectForm.email_address,
         email_address: connectForm.email_address,
         account_type: connectForm.account_type,
@@ -331,10 +288,7 @@ export default function InboxPage() {
       fetchAccounts();
       fetchStats();
     } catch (error) {
-      const axiosError = error as AxiosError<{ message?: string }>;
-      toast.error(
-        axiosError.response?.data?.message || 'Failed to connect account'
-      );
+      toast.error(getApiErrorMessage(error, 'Failed to connect account'));
     }
   };
 
@@ -360,7 +314,7 @@ export default function InboxPage() {
       return;
     }
     try {
-      await api.post('/campaigns/mailbox/compose/', {
+      await composeMailboxMessage({
         account_id: composeForm.account_id,
         to: composeForm.to
           .split(',')
@@ -374,7 +328,7 @@ export default function InboxPage() {
           : [],
         subject: composeForm.subject,
         text_body: composeForm.body,
-        html_body: `<p>${composeForm.body.replace(/\n/g, '<br/>')}</p>`,
+        html_body: `<p>${escapeHtml(composeForm.body).replace(/\n/g, '<br/>')}</p>`,
         reply_to_message_id: replyTo?.id || null,
       });
       toast.success('Message sent');
@@ -383,21 +337,13 @@ export default function InboxPage() {
       fetchMessages();
       fetchStats();
     } catch (error) {
-      const axiosError = error as AxiosError<{
-        message?: string;
-        data?: { error?: { message?: string } };
-      }>;
-      const msg =
-        axiosError.response?.data?.message ||
-        axiosError.response?.data?.data?.error?.message ||
-        'Failed to send message';
-      toast.error(msg);
+      toast.error(getApiErrorMessage(error, 'Failed to send message'));
     }
   };
 
   const toggleStar = async (msg: MailboxMessage) => {
     try {
-      await api.patch(`/campaigns/mailbox/messages/${msg.id}/`, {
+      await updateMailboxMessage(msg.id, {
         is_starred: !msg.is_starred,
       });
       fetchMessages();
@@ -411,7 +357,7 @@ export default function InboxPage() {
 
   const moveToTrash = async (msg: MailboxMessage) => {
     try {
-      await api.delete(`/campaigns/mailbox/messages/${msg.id}/`);
+      await deleteMailboxMessage(msg.id);
       toast.success('Moved to trash');
       setSelected(null);
       fetchMessages();
@@ -648,540 +594,129 @@ export default function InboxPage() {
                 />
               </div>
             ) : (
-              <ul className="divide-y divide-border overflow-y-auto lg:max-h-[40rem]">
-                {messages.map((msg) => {
-                  const isCurrent = selected?.id === msg.id;
-                  return (
-                    <li key={msg.id}>
-                      <button
-                        type="button"
-                        onClick={() => openMessage(msg.id)}
-                        className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/60 focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring ${
-                          isCurrent
-                            ? 'border-l-4 border-l-primary bg-primary/10'
-                            : !msg.is_read
-                              ? 'bg-muted/40'
-                              : ''
-                        }`}
+              <div
+                ref={messageListRef}
+                className="overflow-y-auto lg:max-h-[40rem]"
+              >
+                <ul
+                  style={{
+                    height: `${rowVirtualizer.getTotalSize()}px`,
+                    position: 'relative',
+                    width: '100%',
+                  }}
+                >
+                  {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                    const msg = messages[virtualRow.index];
+                    const isCurrent = selected?.id === msg.id;
+                    return (
+                      <li
+                        key={msg.id}
+                        data-index={virtualRow.index}
+                        ref={rowVirtualizer.measureElement}
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          width: '100%',
+                          transform: `translateY(${virtualRow.start}px)`,
+                        }}
+                        className="border-b border-border"
                       >
-                        <div className="mt-1 shrink-0">
-                          {msg.is_read ? (
-                            <MailOpen
-                              className="h-4 w-4 text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Mail
-                              className="h-4 w-4 text-primary"
-                              aria-hidden="true"
-                            />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <p
-                              className={`truncate text-sm text-foreground ${
-                                !msg.is_read ? 'font-bold' : 'font-medium'
-                              }`}
-                            >
-                              {folder === 'SENT'
-                                ? (msg.to_addresses || []).join(', ')
-                                : msg.from_name || msg.from_address}
-                            </p>
-                            {msg.has_attachments && (
-                              <Paperclip
-                                className="h-4 w-4 shrink-0 text-muted-foreground"
-                                aria-label="Has attachments"
+                        <button
+                          type="button"
+                          onClick={() => openMessage(msg.id)}
+                          className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/60 focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring ${
+                            isCurrent
+                              ? 'border-l-4 border-l-primary bg-primary/10'
+                              : !msg.is_read
+                                ? 'bg-muted/40'
+                                : ''
+                          }`}
+                        >
+                          <div className="mt-1 shrink-0">
+                            {msg.is_read ? (
+                              <MailOpen
+                                className="h-4 w-4 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Mail
+                                className="h-4 w-4 text-primary"
+                                aria-hidden="true"
                               />
                             )}
                           </div>
-                          <p
-                            className={`truncate text-sm ${
-                              !msg.is_read
-                                ? 'font-semibold text-foreground'
-                                : 'text-foreground/90'
-                            }`}
-                          >
-                            {msg.subject || '(no subject)'}
-                          </p>
-                          <p className="truncate text-sm text-muted-foreground">
-                            {msg.snippet}
-                          </p>
-                          <p className="text-sm text-muted-foreground tabular-nums">
-                            {formatDate(msg.received_at || msg.sent_at)}
-                          </p>
-                        </div>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-
-          {/* Message reader pane: full width on mobile when selected, right column on lg+ */}
-          <div
-            className={`min-w-0 flex-col ${selected ? 'flex' : 'hidden lg:flex'}`}
-          >
-            {selected ? (
-              <>
-                <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSelected(null)}
-                    className="lg:hidden"
-                  >
-                    <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Back to list</span>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openCompose(selected)}
-                  >
-                    <Reply className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Reply</span>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => toggleStar(selected)}
-                    aria-label={
-                      selected.is_starred ? 'Remove star' : 'Star message'
-                    }
-                    title={selected.is_starred ? 'Remove star' : 'Star message'}
-                  >
-                    <Star
-                      className={`h-4 w-4 shrink-0 ${
-                        selected.is_starred
-                          ? 'fill-warning text-warning'
-                          : 'text-muted-foreground'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span>{selected.is_starred ? 'Starred' : 'Star'}</span>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    onClick={() => moveToTrash(selected)}
-                  >
-                    <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Move to trash</span>
-                  </Button>
-                </div>
-
-                <div className="min-w-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
-                  <div className="space-y-1.5 border-b border-border pb-4">
-                    <h3 className="text-xl font-semibold text-foreground break-words">
-                      {selected.subject || '(no subject)'}
-                    </h3>
-                    <p className="text-sm text-muted-foreground break-words">
-                      <span className="font-semibold text-foreground">
-                        From:
-                      </span>{' '}
-                      {selected.from_name || selected.from_address} &lt;
-                      {selected.from_address}&gt;
-                    </p>
-                    <p className="text-sm text-muted-foreground break-words">
-                      <span className="font-semibold text-foreground">To:</span>{' '}
-                      {(selected.to_addresses || []).join(', ')}
-                    </p>
-                    <p className="text-sm text-muted-foreground tabular-nums">
-                      <span className="font-semibold text-foreground">
-                        Date:
-                      </span>{' '}
-                      {formatDate(selected.received_at || selected.sent_at)}
-                    </p>
-                  </div>
-
-                  {selected.html_body ? (
-                    <div
-                      className="prose prose-base dark:prose-invert max-w-none overflow-x-auto rounded-md border border-border bg-muted/30 p-4 text-foreground"
-                      dangerouslySetInnerHTML={{ __html: selected.html_body }}
-                    />
-                  ) : (
-                    <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-border bg-muted/30 p-4 font-sans text-base text-foreground">
-                      {selected.text_body || selected.snippet}
-                    </pre>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="flex flex-1 items-center justify-center p-6">
-                <EmptyState
-                  compact
-                  icon={MailOpen}
-                  title="Select a message"
-                  description="Choose a message from the list on the left to read it and reply."
-                  className="border-0 bg-transparent"
-                />
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <p
+                                className={`truncate text-sm text-foreground ${
+                                  !msg.is_read ? 'font-bold' : 'font-medium'
+                                }`}
+                              >
+                                {folder === 'SENT'
+                                  ? (msg.to_addresses || []).join(', ')
+                                  : msg.from_name || msg.from_address}
+                              </p>
+                              {msg.has_attachments && (
+                                <Paperclip
+                                  className="h-4 w-4 shrink-0 text-muted-foreground"
+                                  aria-label="Has attachments"
+                                />
+                              )}
+                            </div>
+                            <p
+                              className={`truncate text-sm ${
+                                !msg.is_read
+                                  ? 'font-semibold text-foreground'
+                                  : 'text-foreground/90'
+                              }`}
+                            >
+                              {msg.subject || '(no subject)'}
+                            </p>
+                            <p className="truncate text-sm text-muted-foreground">
+                              {msg.snippet}
+                            </p>
+                            <p className="text-sm text-muted-foreground tabular-nums">
+                              {formatDate(msg.received_at || msg.sent_at)}
+                            </p>
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             )}
           </div>
+
+          <MessageReaderPane
+            message={selected}
+            formatDate={formatDate}
+            onBack={() => setSelected(null)}
+            onReply={(msg) => openCompose(msg)}
+            onToggleStar={toggleStar}
+            onMoveToTrash={moveToTrash}
+          />
         </div>
       )}
 
-      {/* Connect mailbox dialog */}
-      <Dialog open={connectOpen} onOpenChange={setConnectOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Connect mailbox</DialogTitle>
-            <DialogDescription>
-              Gmail uses SMTP and IMAP with an App Password. Amazon SES sends
-              via API and receives via SNS inbound webhook.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="connect-account-type">Account type</Label>
-              <Select
-                value={connectForm.account_type}
-                onValueChange={(val) =>
-                  setConnectForm((f) => ({
-                    ...f,
-                    account_type: val as EmailAccount['account_type'],
-                  }))
-                }
-              >
-                <SelectTrigger id="connect-account-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="GMAIL">Gmail</SelectItem>
-                  <SelectItem value="AWS_SES">Amazon SES</SelectItem>
-                  <SelectItem value="SENDGRID">SendGrid</SelectItem>
-                  <SelectItem value="BREVO">Brevo</SelectItem>
-                  <SelectItem value="CUSTOM">Custom SMTP/IMAP</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="connect-email-address">Email address</Label>
-              <Input
-                id="connect-email-address"
-                type="email"
-                value={connectForm.email_address}
-                onChange={(e) =>
-                  setConnectForm((f) => ({
-                    ...f,
-                    email_address: e.target.value,
-                  }))
-                }
-                placeholder="you@example.com"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="connect-display-name">Display name</Label>
-              <Input
-                id="connect-display-name"
-                value={connectForm.display_name}
-                onChange={(e) =>
-                  setConnectForm((f) => ({
-                    ...f,
-                    display_name: e.target.value,
-                  }))
-                }
-                placeholder="Support team"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="connect-account-label">Account label</Label>
-              <Input
-                id="connect-account-label"
-                value={connectForm.name}
-                onChange={(e) =>
-                  setConnectForm((f) => ({ ...f, name: e.target.value }))
-                }
-                placeholder="Work Gmail"
-              />
-            </div>
+      <ConnectMailboxDialog
+        open={connectOpen}
+        onOpenChange={setConnectOpen}
+        form={connectForm}
+        setForm={setConnectForm}
+        onSubmit={handleConnect}
+      />
 
-            {connectForm.account_type === 'GMAIL' && (
-              <div className="space-y-2">
-                <Label htmlFor="connect-app-password">App password</Label>
-                <Input
-                  id="connect-app-password"
-                  type="password"
-                  value={connectForm.app_password}
-                  onChange={(e) =>
-                    setConnectForm((f) => ({
-                      ...f,
-                      app_password: e.target.value,
-                    }))
-                  }
-                  placeholder="16-character Google App Password"
-                />
-                <p className="text-sm text-muted-foreground">
-                  Google Account → Security → 2-Step Verification → App
-                  passwords.
-                </p>
-              </div>
-            )}
-
-            {connectForm.account_type === 'AWS_SES' && (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="connect-aws-key">AWS Access Key ID</Label>
-                  <Input
-                    id="connect-aws-key"
-                    value={connectForm.aws_access_key_id}
-                    onChange={(e) =>
-                      setConnectForm((f) => ({
-                        ...f,
-                        aws_access_key_id: e.target.value,
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="connect-aws-secret">
-                    AWS Secret Access Key
-                  </Label>
-                  <Input
-                    id="connect-aws-secret"
-                    type="password"
-                    value={connectForm.aws_secret_access_key}
-                    onChange={(e) =>
-                      setConnectForm((f) => ({
-                        ...f,
-                        aws_secret_access_key: e.target.value,
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="connect-aws-region">Region</Label>
-                  <Input
-                    id="connect-aws-region"
-                    value={connectForm.region_name}
-                    onChange={(e) =>
-                      setConnectForm((f) => ({
-                        ...f,
-                        region_name: e.target.value,
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="connect-config-set">
-                    Configuration set (for opens and bounces)
-                  </Label>
-                  <Input
-                    id="connect-config-set"
-                    value={connectForm.configuration_set}
-                    onChange={(e) =>
-                      setConnectForm((f) => ({
-                        ...f,
-                        configuration_set: e.target.value,
-                      }))
-                    }
-                    placeholder="my-ses-config-set"
-                  />
-                  <p className="text-sm text-muted-foreground break-words">
-                    Point SNS to{' '}
-                    <code className="rounded bg-muted px-1 py-0.5 font-mono text-sm">
-                      /api/v1/campaigns/webhooks/ses/
-                    </code>{' '}
-                    for bounce, open, click, and received events.
-                  </p>
-                </div>
-              </>
-            )}
-
-            {(connectForm.account_type === 'SENDGRID' ||
-              connectForm.account_type === 'BREVO') && (
-              <div className="space-y-2">
-                <Label htmlFor="connect-api-key">API key</Label>
-                <Input
-                  id="connect-api-key"
-                  type="password"
-                  value={connectForm.api_key}
-                  onChange={(e) =>
-                    setConnectForm((f) => ({ ...f, api_key: e.target.value }))
-                  }
-                  placeholder={
-                    connectForm.account_type === 'SENDGRID'
-                      ? 'SG....'
-                      : 'xkeysib-...'
-                  }
-                />
-                <p className="text-sm text-muted-foreground break-words">
-                  {connectForm.account_type === 'SENDGRID'
-                    ? 'Event webhook → /api/v1/campaigns/webhooks/sendgrid/ · Inbound Parse → /webhooks/sendgrid/inbound/'
-                    : 'Transactional webhook → /api/v1/campaigns/webhooks/brevo/'}
-                </p>
-              </div>
-            )}
-
-            {connectForm.account_type === 'CUSTOM' && (
-              <>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="connect-smtp-server">SMTP server</Label>
-                    <Input
-                      id="connect-smtp-server"
-                      value={connectForm.smtp_server}
-                      onChange={(e) =>
-                        setConnectForm((f) => ({
-                          ...f,
-                          smtp_server: e.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="connect-smtp-port">SMTP port</Label>
-                    <Input
-                      id="connect-smtp-port"
-                      value={connectForm.smtp_port}
-                      onChange={(e) =>
-                        setConnectForm((f) => ({
-                          ...f,
-                          smtp_port: e.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="connect-imap-server">IMAP server</Label>
-                    <Input
-                      id="connect-imap-server"
-                      value={connectForm.imap_server}
-                      onChange={(e) =>
-                        setConnectForm((f) => ({
-                          ...f,
-                          imap_server: e.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="connect-imap-port">IMAP port</Label>
-                    <Input
-                      id="connect-imap-port"
-                      value={connectForm.imap_port}
-                      onChange={(e) =>
-                        setConnectForm((f) => ({
-                          ...f,
-                          imap_port: e.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="connect-custom-password">Password</Label>
-                  <Input
-                    id="connect-custom-password"
-                    type="password"
-                    value={connectForm.password}
-                    onChange={(e) =>
-                      setConnectForm((f) => ({
-                        ...f,
-                        password: e.target.value,
-                      }))
-                    }
-                  />
-                </div>
-              </>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConnectOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleConnect}>Connect</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Compose / Reply dialog */}
-      <Dialog open={composeOpen} onOpenChange={setComposeOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{replyTo ? 'Reply' : 'Compose message'}</DialogTitle>
-            <DialogDescription>
-              Send an email from a connected mailbox account.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="compose-from-account">From account</Label>
-              <Select
-                value={composeForm.account_id}
-                onValueChange={(val) =>
-                  setComposeForm((f) => ({ ...f, account_id: val }))
-                }
-              >
-                <SelectTrigger id="compose-from-account">
-                  <SelectValue placeholder="Select account" />
-                </SelectTrigger>
-                <SelectContent>
-                  {accounts.map((a) => (
-                    <SelectItem key={a.id} value={a.id}>
-                      {a.email_address}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="compose-to">To</Label>
-              <Input
-                id="compose-to"
-                value={composeForm.to}
-                onChange={(e) =>
-                  setComposeForm((f) => ({ ...f, to: e.target.value }))
-                }
-                placeholder="recipient@example.com"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="compose-cc">Cc (optional)</Label>
-              <Input
-                id="compose-cc"
-                value={composeForm.cc}
-                onChange={(e) =>
-                  setComposeForm((f) => ({ ...f, cc: e.target.value }))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="compose-subject">Subject</Label>
-              <Input
-                id="compose-subject"
-                value={composeForm.subject}
-                onChange={(e) =>
-                  setComposeForm((f) => ({ ...f, subject: e.target.value }))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="compose-body">Message</Label>
-              <Textarea
-                id="compose-body"
-                rows={8}
-                value={composeForm.body}
-                onChange={(e) =>
-                  setComposeForm((f) => ({ ...f, body: e.target.value }))
-                }
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setComposeOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSend}>
-              <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Send</span>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ComposeReplyDialog
+        open={composeOpen}
+        onOpenChange={setComposeOpen}
+        replyTo={replyTo}
+        accounts={accounts}
+        form={composeForm}
+        setForm={setComposeForm}
+        onSend={handleSend}
+      />
     </div>
   );
 }
