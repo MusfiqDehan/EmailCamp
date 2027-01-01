@@ -1,7 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import api from '@/config/axios';
+import {
+  fetchOrganizationTemplateUsage,
+  fetchTeamTemplateStats,
+} from '@/features/team/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -57,12 +60,12 @@ export default function TeamInsightsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const [usageResponse, statsResponse] = await Promise.all([
-        api.get('/campaigns/organization/template-usage/'),
-        api.get('/campaigns/organization/team-template-stats/'),
+      const [usageData, statsData] = await Promise.all([
+        fetchOrganizationTemplateUsage<TemplateUsage>(),
+        fetchTeamTemplateStats<TeamStats>(),
       ]);
-      setUsageLogs(usageResponse.data.data || []);
-      setStats(statsResponse.data.data || null);
+      setUsageLogs(usageData);
+      setStats(statsData || null);
     } catch (err) {
       const message = getApiErrorMessage(err, 'Could not load team insights. Check your connection and try again.');
       setError(message);
