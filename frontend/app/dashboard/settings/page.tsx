@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth, useOrgAdmin } from '@/contexts/AuthContext';
-import { changePassword, reauthenticate } from '@/services/auth';
+import { changePassword } from '@/features/auth/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -81,7 +81,7 @@ function SettingsLinkGroup({
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { user, login } = useAuth();
+  const { user, refreshUser } = useAuth();
   const isOrgAdmin = useOrgAdmin();
   const [isLoading, setIsLoading] = useState(false);
   const [showOldPassword, setShowOldPassword] = useState(false);
@@ -110,8 +110,8 @@ export default function SettingsPage() {
         new_password: data.password,
       });
 
-      const authResponse = await reauthenticate(user.email, data.password);
-      login(authResponse.access, authResponse.refresh, authResponse.user);
+      // Backend blacklists old sessions and sets fresh HttpOnly cookies automatically
+      await refreshUser();
 
       toast.success('Your password has been updated.');
       reset();

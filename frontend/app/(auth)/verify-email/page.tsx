@@ -2,13 +2,13 @@
 
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import api from '@/config/axios';
+import { verifyEmailToken } from '@/features/auth/api';
+import { getApiErrorMessage } from '@/types/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { LoadingState } from '@/components/ui/loading-state';
 import { AuthShell } from '@/components/auth/auth-shell';
 import { CheckCircle2, XCircle } from 'lucide-react';
-import type { AxiosError } from 'axios';
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
@@ -26,15 +26,16 @@ function VerifyEmailContent() {
       }
 
       try {
-        await api.get(`/auth/verify-email/?token=${token}`);
+        await verifyEmailToken(token);
         setStatus('success');
         setMessage('Your email address is verified. You can sign in now.');
       } catch (error: unknown) {
         setStatus('error');
-        const axiosError = error as AxiosError<{ detail?: string }>;
         setMessage(
-          axiosError.response?.data?.detail ||
+          getApiErrorMessage(
+            error,
             'Could not verify your email address. The link may have expired.'
+          )
         );
       }
     };

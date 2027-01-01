@@ -5,7 +5,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth } from '@/contexts/AuthContext';
-import api from '@/config/axios';
+import { signupUser } from '@/features/auth/api';
+import { getApiErrorMessage } from '@/types/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,7 +21,6 @@ import {
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { Checkbox } from '@/components/ui/checkbox';
-import type { AxiosError } from 'axios';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { AuthShell } from '@/components/auth/auth-shell';
 
@@ -74,11 +74,11 @@ export default function SignupPage() {
         terms_accepted: data.terms_accepted,
       };
 
-      const response = await api.post('/auth/signup/', payload);
+      const result = await signupUser(payload);
 
-      if (response.data.data?.access) {
-        const { access, refresh, user, organization } = response.data.data;
-        login(access, refresh, {
+      if (result?.user) {
+        const { user, organization } = result;
+        login({
           ...user,
           organization: organization ?? user.organization,
         });
@@ -89,19 +89,12 @@ export default function SignupPage() {
       }
     } catch (error: unknown) {
       console.error(error);
-      const axiosError = error as AxiosError<Record<string, unknown> & { detail?: string }>;
       toast.error(
-        axiosError.response?.data?.detail ||
+        getApiErrorMessage(
+          error,
           'Could not create your account. Review the form fields and try again.'
+        )
       );
-      const dataObj = axiosError.response?.data;
-      if (dataObj) {
-        Object.keys(dataObj).forEach((key) => {
-          if (key !== 'detail') {
-            toast.error(`${key}: ${String(dataObj[key])}`);
-          }
-        });
-      }
     } finally {
       setIsLoading(false);
     }

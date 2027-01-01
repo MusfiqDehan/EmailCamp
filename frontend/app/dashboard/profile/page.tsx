@@ -3,7 +3,10 @@
 import { useCallback, useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { useAuth } from '@/contexts/AuthContext';
-import api from '@/config/axios';
+import {
+  fetchProfileDetails,
+  updateProfileDetails,
+} from '@/features/auth/api';
 import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -45,7 +48,7 @@ export default function ProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [profileData, setProfileData] = useState<ProfileData | null>(null);
-  const [orgLogoSrc, setOrgLogoSrc] = useState('/placeholder-logo.png');
+  const [orgLogoSrc, setOrgLogoSrc] = useState('/logo.svg');
 
   const profileInputRef = useRef<HTMLInputElement>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
@@ -54,8 +57,8 @@ export default function ProfilePage() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.get('/auth/profile/details/');
-      setProfileData(response.data.data);
+      const data = await fetchProfileDetails<ProfileData>();
+      setProfileData(data);
     } catch (err) {
       const message = getApiErrorMessage(err, 'Could not load your profile details. Check your connection and try again.');
       setError(message);
@@ -70,7 +73,7 @@ export default function ProfilePage() {
   }, [fetchProfile]);
 
   useEffect(() => {
-    setOrgLogoSrc(profileData?.organization_details?.logo || '/placeholder-logo.png');
+    setOrgLogoSrc(profileData?.organization_details?.logo || '/logo.svg');
   }, [profileData?.organization_details?.logo]);
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
@@ -88,9 +91,7 @@ export default function ProfilePage() {
     formData.append('address', profileData.address || '');
 
     try {
-      await api.patch('/auth/profile/details/', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      await updateProfileDetails(formData);
       toast.success('Profile updated successfully');
       refreshUser();
       fetchProfile();
@@ -111,9 +112,7 @@ export default function ProfilePage() {
     formData.append('description', profileData.organization_details?.description || '');
 
     try {
-      await api.patch('/auth/profile/details/', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      await updateProfileDetails(formData);
       toast.success('Organization updated successfully');
       fetchProfile();
     } catch {
@@ -132,9 +131,7 @@ export default function ProfilePage() {
     }
 
     try {
-      await api.patch('/auth/profile/details/', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      await updateProfileDetails(formData);
       toast.success(`${type === 'profile' ? 'Profile picture' : 'Logo'} updated`);
       fetchProfile();
       if (type === 'profile') refreshUser();
@@ -344,8 +341,8 @@ export default function ProfilePage() {
                         className="h-24 w-24 object-contain"
                         unoptimized
                         onError={() => {
-                          if (orgLogoSrc !== '/placeholder-logo.png') {
-                            setOrgLogoSrc('/placeholder-logo.png');
+                          if (orgLogoSrc !== '/logo.svg') {
+                            setOrgLogoSrc('/logo.svg');
                           }
                         }}
                       />

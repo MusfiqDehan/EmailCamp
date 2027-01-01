@@ -5,7 +5,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth } from '@/contexts/AuthContext';
-import api from '@/config/axios';
+import { loginUser } from '@/features/auth/api';
+import { getApiErrorMessage } from '@/types/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,7 +21,6 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { toast } from 'sonner';
 import Link from 'next/link';
-import type { AxiosError } from 'axios';
 import { Eye, EyeOff, Loader2, AlertTriangle } from 'lucide-react';
 import { AuthShell } from '@/components/auth/auth-shell';
 
@@ -58,27 +58,28 @@ export default function LoginPage() {
     setOrgDeactivatedError(null);
     setEmailNotVerified(false);
     try {
-      const response = await api.post('/auth/login/', data);
-      const { access, refresh, user, organization } = response.data.data;
-      login(access, refresh, {
+      const { user, organization } = await loginUser(data);
+      login({
         ...user,
         organization: organization ?? user.organization,
       });
       toast.success('Signed in');
     } catch (error: unknown) {
       console.error(error);
-      const axiosError = error as AxiosError<{
-        detail?: string;
-        message?: string;
-        errors?: {
-          organization_deactivated?: string[];
-          message?: string[];
-          reason?: string[];
-          non_field_errors?: string[];
-        };
-      }>;
-
-      const responseErrors = axiosError.response?.data?.errors;
+      const responseErrors = (
+        error as {
+          response?: {
+            data?: {
+              errors?: {
+                organization_deactivated?: string[];
+                message?: string[];
+                reason?: string[];
+                non_field_errors?: string[];
+              };
+            };
+          };
+        }
+      )?.response?.data?.errors;
 
       if (responseErrors?.non_field_errors?.includes('Email not verified')) {
         setEmailNotVerified(true);
@@ -99,11 +100,11 @@ export default function LoginPage() {
         }
       }
 
-      const errorMessage =
-        axiosError.response?.data?.message ||
-        axiosError.response?.data?.detail ||
+      const errorMessage = getApiErrorMessage(
+        error,
         responseErrors?.non_field_errors?.[0] ||
-        'Could not sign in. Check your email address and password, then try again.';
+          'Could not sign in. Check your email address and password, then try again.'
+      );
       toast.error(errorMessage);
     } finally {
       setIsLoading(false);
