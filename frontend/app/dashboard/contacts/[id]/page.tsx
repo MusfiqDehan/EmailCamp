@@ -1,8 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useState, use } from 'react';
-import type { AxiosError } from 'axios';
-import api from '@/config/axios';
+import { useDebounce } from '@/hooks/useDebounce';
+import {
+  createContact,
+  deleteContact,
+  fetchContactList,
+  fetchContacts,
+  toggleContactStatus,
+  updateContact,
+  updateContactList,
+} from '@/features/contacts/api';
+import { getApiErrorMessage } from '@/types/api';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -20,7 +29,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { PageHeader } from '@/components/ui/page-header';
@@ -37,7 +45,6 @@ import {
   Edit,
   Trash2,
   Search,
-  AlertTriangle,
   UserPlus,
   Phone,
   ToggleLeft,
@@ -51,24 +58,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { ContactListDialogs } from '@/features/contacts/components/ContactListDialogs';
 
 interface Contact {
   id: string;
@@ -103,6 +93,7 @@ export default function ContactListDetailPage({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearch = useDebounce(searchQuery, 250);
 
   // Add contact dialog state
   const [addDialogOpen, setAddDialogOpen] = useState(false);
@@ -147,14 +138,11 @@ export default function ContactListDetailPage({
     setIsLoading(true);
     setError(null);
     try {
-      const listResponse = await api.get(`/campaigns/contact-lists/${id}/`);
-      const listData = listResponse.data.data || listResponse.data;
+      const [listData, contactsData] = await Promise.all([
+        fetchContactList<ContactList>(id),
+        fetchContacts<Contact>(id),
+      ]);
       setListInfo(listData);
-
-      const contactsResponse = await api.get(`/campaigns/contacts/?list=${id}`);
-      const contactsData = Array.isArray(contactsResponse.data)
-        ? contactsResponse.data
-        : contactsResponse.data.data || [];
       setContacts(contactsData);
     } catch (err) {
       console.error(err);
@@ -178,9 +166,9 @@ export default function ContactListDetailPage({
 
   const filteredContacts = contacts.filter(
     (contact) =>
-      contact.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      contact.first_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      contact.last_name?.toLowerCase().includes(searchQuery.toLowerCase())
+      contact.email.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      contact.first_name?.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      contact.last_name?.toLowerCase().includes(debouncedSearch.toLowerCase())
   );
 
   // Add contact handler
@@ -192,7 +180,7 @@ export default function ContactListDetailPage({
 
     setIsAdding(true);
     try {
-      await api.post('/campaigns/contacts/', {
+      await createContact({
         email: newEmail.trim(),
         first_name: newFirstName.trim(),
         last_name: newLastName.trim(),
@@ -208,15 +196,7 @@ export default function ContactListDetailPage({
       setNewPhone('');
     } catch (err: unknown) {
       console.error(err);
-      const axiosError = err as AxiosError<{
-        detail?: string;
-        email?: string[];
-      }>;
-      toast.error(
-        axiosError.response?.data?.detail ||
-          axiosError.response?.data?.email?.[0] ||
-          'Failed to add contact'
-      );
+      toast.error(getApiErrorMessage(err, 'Failed to add contact'));
     } finally {
       setIsAdding(false);
     }
@@ -237,7 +217,7 @@ export default function ContactListDetailPage({
 
     setIsUpdating(true);
     try {
-      await api.put(`/campaigns/contacts/${contactToEdit.id}/`, {
+      await updateContact(contactToEdit.id, {
         email: editEmail.trim(),
         first_name: editFirstName.trim(),
         last_name: editLastName.trim(),
@@ -247,10 +227,7 @@ export default function ContactListDetailPage({
       fetchData();
     } catch (err: unknown) {
       console.error(err);
-      const axiosError = err as AxiosError<{ detail?: string }>;
-      toast.error(
-        axiosError.response?.data?.detail || 'Failed to update contact'
-      );
+      toast.error(getApiErrorMessage(err, 'Failed to update contact'));
     } finally {
       setIsUpdating(false);
       setEditDialogOpen(false);
@@ -269,15 +246,12 @@ export default function ContactListDetailPage({
 
     setIsDeleting(true);
     try {
-      await api.delete(`/campaigns/contacts/${contactToDelete.id}/`);
+      await deleteContact(contactToDelete.id);
       toast.success('Contact deleted successfully');
       fetchData();
     } catch (err: unknown) {
       console.error(err);
-      const axiosError = err as AxiosError<{ detail?: string }>;
-      toast.error(
-        axiosError.response?.data?.detail || 'Failed to delete contact'
-      );
+      toast.error(getApiErrorMessage(err, 'Failed to delete contact'));
     } finally {
       setIsDeleting(false);
       setDeleteDialogOpen(false);
@@ -288,17 +262,12 @@ export default function ContactListDetailPage({
   // Toggle contact status handler
   const handleToggleStatus = async (contact: Contact) => {
     try {
-      const response = await api.post(
-        `/campaigns/contacts/${contact.id}/toggle-status/`
-      );
-      toast.success(response.data.message || 'Status updated');
+      const result = await toggleContactStatus<{ message?: string }>(contact.id);
+      toast.success(result?.message || 'Status updated');
       fetchData();
     } catch (err: unknown) {
       console.error(err);
-      const axiosError = err as AxiosError<{ detail?: string }>;
-      toast.error(
-        axiosError.response?.data?.detail || 'Failed to toggle status'
-      );
+      toast.error(getApiErrorMessage(err, 'Failed to toggle status'));
     }
   };
 
@@ -315,7 +284,7 @@ export default function ContactListDetailPage({
 
     setIsUpdatingList(true);
     try {
-      await api.put(`/campaigns/contact-lists/${id}/`, {
+      await updateContactList(id, {
         name: editListName.trim(),
         description: editListDescription.trim(),
       });
@@ -323,8 +292,7 @@ export default function ContactListDetailPage({
       fetchData();
     } catch (err: unknown) {
       console.error(err);
-      const axiosError = err as AxiosError<{ detail?: string }>;
-      toast.error(axiosError.response?.data?.detail || 'Failed to update list');
+      toast.error(getApiErrorMessage(err, 'Failed to update list'));
     } finally {
       setIsUpdatingList(false);
       setEditListDialogOpen(false);
@@ -425,7 +393,7 @@ export default function ContactListDetailPage({
                 <p className="text-sm text-muted-foreground break-all">
                   API endpoint:{' '}
                   <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-sm text-foreground">
-                    POST /api/v1/campaigns/public/subscribe/
+                    POST /api/v1/public/subscribe/
                   </code>
                 </p>
               </CardContent>
@@ -612,222 +580,45 @@ export default function ContactListDetailPage({
         </>
       )}
 
-      {/* Add Contact Dialog */}
-      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Add new contact</DialogTitle>
-            <DialogDescription>
-              Add a new contact to this list. An email address is required.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="new-email">Email *</Label>
-              <Input
-                id="new-email"
-                type="email"
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="john@example.com"
-              />
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="new-first-name">First name</Label>
-                <Input
-                  id="new-first-name"
-                  value={newFirstName}
-                  onChange={(e) => setNewFirstName(e.target.value)}
-                  placeholder="John"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="new-last-name">Last name</Label>
-                <Input
-                  id="new-last-name"
-                  value={newLastName}
-                  onChange={(e) => setNewLastName(e.target.value)}
-                  placeholder="Doe"
-                />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="new-phone">Phone (optional)</Label>
-              <Input
-                id="new-phone"
-                type="tel"
-                value={newPhone}
-                onChange={(e) => setNewPhone(e.target.value)}
-                placeholder="+1 234 567 8900"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setAddDialogOpen(false)}
-              disabled={isAdding}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleAddContact}
-              disabled={isAdding || !newEmail.trim()}
-            >
-              {isAdding ? 'Adding…' : 'Add contact'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Contact Dialog */}
-      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Edit contact</DialogTitle>
-            <DialogDescription>
-              Update the contact&apos;s details.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="edit-email">Email *</Label>
-              <Input
-                id="edit-email"
-                type="email"
-                value={editEmail}
-                onChange={(e) => setEditEmail(e.target.value)}
-                placeholder="john@example.com"
-              />
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="edit-first-name">First name</Label>
-                <Input
-                  id="edit-first-name"
-                  value={editFirstName}
-                  onChange={(e) => setEditFirstName(e.target.value)}
-                  placeholder="John"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-last-name">Last name</Label>
-                <Input
-                  id="edit-last-name"
-                  value={editLastName}
-                  onChange={(e) => setEditLastName(e.target.value)}
-                  placeholder="Doe"
-                />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-phone">Phone (optional)</Label>
-              <Input
-                id="edit-phone"
-                type="tel"
-                value={editPhone}
-                onChange={(e) => setEditPhone(e.target.value)}
-                placeholder="+1 234 567 8900"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setEditDialogOpen(false)}
-              disabled={isUpdating}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleEditConfirm}
-              disabled={isUpdating || !editEmail.trim()}
-            >
-              {isUpdating ? 'Saving…' : 'Save changes'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Contact Confirmation */}
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <AlertTriangle
-                className="h-5 w-5 shrink-0 text-destructive"
-                aria-hidden="true"
-              />
-              <span>Delete contact</span>
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Delete &quot;{contactToDelete?.email}&quot;? This permanently
-              removes the contact from your audience. This action cannot be
-              undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="mt-4">
-            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteConfirm}
-              disabled={isDeleting}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {isDeleting ? 'Deleting…' : 'Delete contact'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Edit List Dialog */}
-      <Dialog open={editListDialogOpen} onOpenChange={setEditListDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Edit contact list</DialogTitle>
-            <DialogDescription>
-              Update the name and description of this contact list.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="edit-list-name">List name</Label>
-              <Input
-                id="edit-list-name"
-                value={editListName}
-                onChange={(e) => setEditListName(e.target.value)}
-                placeholder="e.g., Newsletter subscribers"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-list-description">
-                Description (optional)
-              </Label>
-              <Input
-                id="edit-list-description"
-                value={editListDescription}
-                onChange={(e) => setEditListDescription(e.target.value)}
-                placeholder="e.g., People who signed up on our website"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setEditListDialogOpen(false)}
-              disabled={isUpdatingList}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleEditListConfirm}
-              disabled={isUpdatingList || !editListName.trim()}
-            >
-              {isUpdatingList ? 'Saving…' : 'Save changes'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ContactListDialogs
+        addDialogOpen={addDialogOpen}
+        setAddDialogOpen={setAddDialogOpen}
+        newEmail={newEmail}
+        setNewEmail={setNewEmail}
+        newFirstName={newFirstName}
+        setNewFirstName={setNewFirstName}
+        newLastName={newLastName}
+        setNewLastName={setNewLastName}
+        newPhone={newPhone}
+        setNewPhone={setNewPhone}
+        isAdding={isAdding}
+        onAddContact={handleAddContact}
+        editDialogOpen={editDialogOpen}
+        setEditDialogOpen={setEditDialogOpen}
+        editEmail={editEmail}
+        setEditEmail={setEditEmail}
+        editFirstName={editFirstName}
+        setEditFirstName={setEditFirstName}
+        editLastName={editLastName}
+        setEditLastName={setEditLastName}
+        editPhone={editPhone}
+        setEditPhone={setEditPhone}
+        isUpdating={isUpdating}
+        onEditConfirm={handleEditConfirm}
+        deleteDialogOpen={deleteDialogOpen}
+        setDeleteDialogOpen={setDeleteDialogOpen}
+        contactToDeleteEmail={contactToDelete?.email}
+        isDeleting={isDeleting}
+        onDeleteConfirm={handleDeleteConfirm}
+        editListDialogOpen={editListDialogOpen}
+        setEditListDialogOpen={setEditListDialogOpen}
+        editListName={editListName}
+        setEditListName={setEditListName}
+        editListDescription={editListDescription}
+        setEditListDescription={setEditListDescription}
+        isUpdatingList={isUpdatingList}
+        onEditListConfirm={handleEditListConfirm}
+      />
     </div>
   );
 }

@@ -2,8 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { AxiosError } from 'axios';
-import api from '@/config/axios';
+import {
+  deleteContactList,
+  fetchContactLists,
+  updateContactList,
+} from '@/features/contacts/api';
+import { getApiErrorMessage } from '@/types/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -80,10 +84,7 @@ export default function ContactsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.get('/campaigns/contact-lists/');
-      const data = Array.isArray(response.data)
-        ? response.data
-        : response.data.data || [];
+      const data = await fetchContactLists<ContactList>();
       setLists(data);
     } catch (err) {
       console.error(err);
@@ -122,7 +123,7 @@ export default function ContactsPage() {
 
     setIsUpdating(true);
     try {
-      await api.put(`/campaigns/contact-lists/${listToEdit.id}/`, {
+      await updateContactList(listToEdit.id, {
         name: editName.trim(),
         description: editDescription.trim(),
       });
@@ -130,8 +131,7 @@ export default function ContactsPage() {
       fetchLists();
     } catch (err: unknown) {
       console.error(err);
-      const axiosError = err as AxiosError<{ detail?: string }>;
-      toast.error(axiosError.response?.data?.detail || 'Failed to update list');
+      toast.error(getApiErrorMessage(err, 'Failed to update list'));
     } finally {
       setIsUpdating(false);
       setEditDialogOpen(false);
@@ -150,13 +150,12 @@ export default function ContactsPage() {
 
     setIsDeleting(true);
     try {
-      await api.delete(`/campaigns/contact-lists/${listToDelete.id}/`);
+      await deleteContactList(listToDelete.id);
       toast.success('Contact list deleted');
       fetchLists();
     } catch (err: unknown) {
       console.error(err);
-      const axiosError = err as AxiosError<{ detail?: string }>;
-      toast.error(axiosError.response?.data?.detail || 'Failed to delete list');
+      toast.error(getApiErrorMessage(err, 'Failed to delete list'));
     } finally {
       setIsDeleting(false);
       setDeleteDialogOpen(false);

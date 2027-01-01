@@ -6,8 +6,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Upload, FileSpreadsheet, AlertCircle, CheckCircle2 } from 'lucide-react';
-import type { AxiosError } from 'axios';
-import api from '@/config/axios';
+import { bulkImportContacts, fetchContactLists } from '@/features/contacts/api';
+import { getApiErrorMessage } from '@/types/api';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -37,13 +37,24 @@ import {
 } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/error-state';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from 'sonner';
+
+const MAX_IMPORT_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+const ALLOWED_IMPORT_EXTENSIONS = ['.csv', '.xlsx', '.xls'];
 
 const importSchema = z.object({
   list_id: z.string().optional(),
   file: z
     .custom<FileList>((value) => value instanceof FileList, 'File is required')
-    .refine((files) => files.length > 0, 'File is required'),
+    .refine((files) => files.length > 0, 'File is required')
+    .refine(
+      (files) => !files[0] || files[0].size <= MAX_IMPORT_FILE_BYTES,
+      'File must be 10 MB or smaller'
+    )
+    .refine((files) => {
+      const name = files[0]?.name?.toLowerCase() || '';
+      return ALLOWED_IMPORT_EXTENSIONS.some((ext) => name.endsWith(ext));
+    }, 'Only CSV or Excel (.csv, .xlsx, .xls) files are allowed'),
   update_existing: z.boolean().default(false),
   tags: z.string().optional(),
 });
@@ -73,7 +84,6 @@ interface ImportResult {
 
 export default function ImportContactsPage() {
   const router = useRouter();
-  const { toast } = useToast();
   const [lists, setLists] = useState<ContactList[]>([]);
   const [listsError, setListsError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -90,20 +100,18 @@ export default function ImportContactsPage() {
   const fetchLists = useCallback(async () => {
     setListsError(null);
     try {
-      const response = await api.get('/campaigns/contact-lists/');
-      setLists(response.data.results || response.data);
+      const data = await fetchContactLists<ContactList>();
+      setLists(data);
     } catch (error) {
       console.error('Failed to fetch contact lists', error);
       setListsError(
         'Could not load your contact lists. You can retry or import contacts without assigning a list.'
       );
-      toast({
-        title: 'Could not load contact lists',
+      toast.error('Could not load contact lists', {
         description: 'Check your connection and try again.',
-        variant: 'destructive',
       });
     }
-  }, [toast]);
+  }, []);
 
   useEffect(() => {
     fetchLists();
@@ -133,28 +141,21 @@ export default function ImportContactsPage() {
         tagsList.forEach((tag) => formData.append('tags', tag));
       }
 
-      const response = await api.post('/campaigns/contacts/bulk/', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
+      const result = await bulkImportContacts<ImportResult>(formData);
 
-      setImportResult(response.data);
-      toast({
-        title: 'Import complete',
-        description: `Processed ${response.data.total || response.data.total_processed || 0} contacts.`,
+      setImportResult(result);
+      toast.success('Import complete', {
+        description: `Processed ${result.total || result.total_processed || 0} contacts.`,
       });
 
       form.reset({ ...data, file: new DataTransfer().files });
     } catch (error: unknown) {
       console.error('Import failed', error);
-      const axiosError = error as AxiosError<{ detail?: string }>;
-      toast({
-        title: 'Import failed',
-        description:
-          axiosError.response?.data?.detail ||
-          'Could not read the uploaded file. Check that it is a valid CSV or Excel file with an email column and try again.',
-        variant: 'destructive',
+      toast.error('Import failed', {
+        description: getApiErrorMessage(
+          error,
+          'Could not read the uploaded file. Check that it is a valid CSV or Excel file with an email column and try again.'
+        ),
       });
     } finally {
       setIsLoading(false);

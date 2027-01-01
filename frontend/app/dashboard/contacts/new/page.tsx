@@ -6,8 +6,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import type { AxiosError } from 'axios';
-import api from '@/config/axios';
+import { createContactList } from '@/features/contacts/api';
+import { getApiErrorMessage } from '@/types/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,13 +43,12 @@ export default function NewContactListPage() {
   const onSubmit = async (data: ListFormValues) => {
     setIsLoading(true);
     try {
-      await api.post('/campaigns/contact-lists/', data);
+      await createContactList(data);
       toast.success('Contact list created successfully');
       router.push('/dashboard/contacts');
     } catch (error: unknown) {
       console.error(error);
-      const axiosError = error as AxiosError<{ detail?: string }>;
-      toast.error(axiosError.response?.data?.detail || 'Failed to create list');
+      toast.error(getApiErrorMessage(error, 'Failed to create list'));
     } finally {
       setIsLoading(false);
     }

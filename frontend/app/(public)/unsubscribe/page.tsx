@@ -11,7 +11,7 @@ import { LoadingState } from '@/components/ui/loading-state';
 import { AuthShell } from '@/components/auth/auth-shell';
 import { CheckCircle2, Loader2, ShieldCheck, AlertCircle } from 'lucide-react';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8001/api/v1';
+import { confirmUnsubscribe, fetchUnsubscribeInfo } from '@/features/contacts/api';
 
 type PageState = 'loading' | 'confirm' | 'done' | 'already' | 'error';
 
@@ -50,31 +50,19 @@ function UnsubscribeContent() {
     }
     setState('loading');
     try {
-      const res = await fetch(
-        `${API_BASE}/campaigns/unsubscribe/?token=${encodeURIComponent(token)}`,
-        {
-          method: 'GET',
-          headers: { Accept: 'application/json' },
-        }
-      );
-      const data = await res.json();
-      if (!res.ok) {
-        setState('error');
-        setErrorMessage(
-          data.error || data.message || 'This unsubscribe link is invalid or has expired.'
-        );
-        return;
-      }
+      const data = (await fetchUnsubscribeInfo(token)) as unknown as UnsubscribeInfo;
       setInfo(data);
       if (data.already_unsubscribed || data.status === 'UNSUBSCRIBED') {
         setState('already');
       } else {
         setState('confirm');
       }
-    } catch {
+    } catch (err) {
       setState('error');
       setErrorMessage(
-        'We could not reach the unsubscribe service. Wait a moment and refresh this page.'
+        err instanceof Error
+          ? err.message
+          : 'This unsubscribe link is invalid or has expired.'
       );
     }
   }, [token]);
@@ -87,28 +75,23 @@ function UnsubscribeContent() {
     if (!token) return;
     setSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE}/campaigns/unsubscribe/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ token, reason: reason.trim() || undefined }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMessage(
-          data.error || data.message || 'Could not update your preference. Try again.'
-        );
-        setState('error');
-        return;
-      }
+      const data = (await confirmUnsubscribe(
+        token,
+        reason.trim() || undefined
+      )) as Partial<UnsubscribeInfo>;
       setInfo((prev) => ({
-        ...(prev || { email: data.email, status: 'UNSUBSCRIBED' }),
-        email: data.email,
+        ...(prev || { email: data.email || '', status: 'UNSUBSCRIBED' }),
+        email: data.email || prev?.email || '',
         organization_name: data.organization_name || prev?.organization_name,
         already_unsubscribed: data.already_unsubscribed,
       }));
       setState(data.already_unsubscribed ? 'already' : 'done');
-    } catch {
-      setErrorMessage('Could not reach the server to save your choice. Try again.');
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Could not update your preference. Try again.'
+      );
       setState('error');
     } finally {
       setSubmitting(false);
