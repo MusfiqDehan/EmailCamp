@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRealtimeUpdates, CampaignStatusUpdate } from './useRealtimeUpdates';
-import { Campaign } from '@/services/campaigns';
+import { Campaign } from '@/types/campaign';
 
 /**
  * Hook to track real-time campaign status updates

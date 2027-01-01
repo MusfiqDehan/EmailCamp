@@ -1,5 +1,9 @@
-import { useState, useEffect } from 'react';
-import axios from '@/config/axios';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  sendTestWebPush,
+  subscribeWebPush,
+  unsubscribeWebPush,
+} from '@/features/notifications/api';
 
 const PUBLIC_VAPID_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '';
 
@@ -16,18 +20,7 @@ export const usePushNotifications = () => {
   const [permission, setPermission] = useState<NotificationPermission>('default');
   const [isLoading, setIsLoading] = useState(false);
 
-  useEffect(() => {
-    // Check if push notifications are supported
-    const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-    setIsSupported(supported);
-    
-    if (supported) {
-      setPermission(Notification.permission);
-      checkExistingSubscription();
-    }
-  }, []);
-
-  const checkExistingSubscription = async () => {
+  const checkExistingSubscription = useCallback(async () => {
     try {
       const registration = await navigator.serviceWorker.ready;
       const existingSub = await registration.pushManager.getSubscription();
@@ -35,7 +28,18 @@ export const usePushNotifications = () => {
     } catch (error) {
       console.error('Error checking existing subscription:', error);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    // Check if push notifications are supported
+    const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    setIsSupported(supported);
+    
+    if (supported) {
+      setPermission(Notification.permission);
+      void checkExistingSubscription();
+    }
+  }, [checkExistingSubscription]);
 
   const registerServiceWorker = async () => {
     if (!isSupported) {
@@ -98,12 +102,7 @@ export const usePushNotifications = () => {
 
       console.log('Push subscription created:', sub);
 
-      // Send subscription to backend
-      const response = await axios.post('/campaigns/push/subscribe/', {
-        subscription: sub.toJSON()
-      });
-      
-      console.log('Push subscription saved to backend:', response.data);
+      await subscribeWebPush(sub.toJSON());
 
       setSubscription(sub);
       return sub;
@@ -127,8 +126,7 @@ export const usePushNotifications = () => {
       await subscription.unsubscribe();
       
       // Delete from backend
-      const endpoint = encodeURIComponent(subscription.endpoint);
-      await axios.delete(`/campaigns/push/unsubscribe/?endpoint=${endpoint}`);
+      await unsubscribeWebPush(subscription.endpoint);
       
       setSubscription(null);
     } catch (error) {
@@ -145,9 +143,7 @@ export const usePushNotifications = () => {
     }
 
     try {
-      await axios.post('/campaigns/push/test/', {
-        endpoint: subscription.endpoint
-      });
+      await sendTestWebPush(subscription.endpoint);
     } catch (error) {
       console.error('Error sending test notification:', error);
       throw error;

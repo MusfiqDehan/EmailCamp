@@ -22,7 +22,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
-import { deleteNotification } from '@/services/notifications';
+import { deleteNotification } from '@/features/notifications/api';
 import { toast } from 'sonner';
 import NotificationSettings from '@/components/dashboard/NotificationSettings';
 
@@ -206,14 +206,14 @@ export default function NotificationsPage() {
 
                             {notification.metadata && Object.keys(notification.metadata).length > 0 && (
                               <div className="flex flex-wrap gap-2">
-                                {notification.metadata.campaign_name && (
+                                {Boolean(notification.metadata.campaign_name) && (
                                   <Badge variant="secondary">
-                                    {notification.metadata.campaign_name}
+                                    {String(notification.metadata.campaign_name)}
                                   </Badge>
                                 )}
-                                {notification.metadata.total_sent && (
+                                {notification.metadata.total_sent != null && (
                                   <Badge variant="secondary" className="tabular-nums">
-                                    {notification.metadata.total_sent} sent
+                                    {String(notification.metadata.total_sent)} sent
                                   </Badge>
                                 )}
                               </div>

@@ -1,9 +1,12 @@
 'use client';
 
-import { AuthProvider } from '@/contexts/AuthContext';
-import { Toaster } from '@/components/ui/toaster';
+import { useState } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster as SonnerToaster } from 'sonner';
 import { ThemeProvider, useTheme } from 'next-themes';
+import { AuthProvider } from '@/contexts/AuthContext';
+import { makeQueryClient } from '@/lib/query-client';
+import { RealtimeProvider } from '@/lib/realtime';
 
 function ThemedSonnerToaster() {
   const { resolvedTheme } = useTheme();
@@ -18,19 +21,23 @@ function ThemedSonnerToaster() {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  const [queryClient] = useState(makeQueryClient);
+
   return (
-    <ThemeProvider
-      attribute="class"
-      defaultTheme="light"
-      enableSystem
-      disableTransitionOnChange={false}
-    >
-      <AuthProvider>
-        {children}
-        <Toaster />
-        <ThemedSonnerToaster />
-      </AuthProvider>
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider
+        attribute="class"
+        defaultTheme="light"
+        enableSystem
+        disableTransitionOnChange={false}
+      >
+        <AuthProvider>
+          <RealtimeProvider>
+            {children}
+            <ThemedSonnerToaster />
+          </RealtimeProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
   );
 }
-
