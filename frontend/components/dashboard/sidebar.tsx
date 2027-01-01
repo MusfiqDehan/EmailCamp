@@ -16,7 +16,7 @@ import { useAuth, useOrgAdmin, usePlatformAdmin } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { BrandLogo } from '@/components/brand-logo';
 import { UpgradeDialog } from '@/components/dashboard/upgrade-dialog';
-import { fetchPackageCatalog, type PackageCatalog } from '@/services/packages';
+import { fetchPackageCatalog, type PackageCatalog } from '@/features/billing/api';
 import {
   adminNavGroups,
   getTenantNavGroups,

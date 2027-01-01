@@ -21,7 +21,7 @@ import {
   upgradePackage,
   type Package,
   type PackageCatalog,
-} from '@/services/packages';
+} from '@/features/billing/api';
 
 const FEATURE_FLAGS: Array<{ key: keyof Package; label: string }> = [
   { key: 'custom_domain_allowed', label: 'Custom sending domains' },
