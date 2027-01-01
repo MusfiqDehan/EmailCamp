@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# override root Python lib/ ignore so frontend/lib is tracked
+!/lib/
