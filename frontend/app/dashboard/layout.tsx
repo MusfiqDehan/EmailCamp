@@ -1,9 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { Sidebar } from '@/components/dashboard/sidebar';
 import { Header } from '@/components/dashboard/header';
 import { MobileBottomNav } from '@/components/dashboard/mobile-bottom-nav';
-import { AssistantPanel } from '@/components/dashboard/AssistantPanel';
+
+const AssistantPanel = dynamic(
+  () => import('@/components/dashboard/AssistantPanel').then((m) => m.AssistantPanel),
+  { ssr: false }
+);
 import { SkipLink } from '@/components/skip-link';
 import { LoadingState } from '@/components/ui/loading-state';
 import { BrandLogo } from '@/components/brand-logo';
@@ -21,7 +26,7 @@ export default function DashboardLayout({
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
-      router.push('/login');
+      router.replace('/login');
     }
   }, [isLoading, isAuthenticated, router]);
 
