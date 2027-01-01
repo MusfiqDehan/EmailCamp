@@ -1,0 +1,139 @@
+# ==========================================================================
+# Email Campaign Management Platform — Local Development Docker Compose
+# ==========================================================================
+# Usage:
+#   cp backend/.env.example backend/.env
+#   docker compose -f docker-compose.dev.yml up --build
+#
+# Services:
+#   - Backend API + WS: http://localhost:8001
+#   - Frontend:         http://localhost:3001
+#   - PostgreSQL:       localhost:5444 (container port 5432)
+#   - Redis:            localhost:6379
+# ==========================================================================
+
+services:
+  database:
+    image: postgres:17.5-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-db-ecmp}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports:
+      - "${POSTGRES_HOST_PORT:-5444}:5432"
+    volumes:
+      - dev_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-db-ecmp}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --requirepass ${REDIS_PASSWORD:-redis_password}
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis_password}", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: daphne -p 8001 -b 0.0.0.0 config.asgi:application
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./backend:/usr/src/app
+      - dev_static_data:/usr/src/app/static
+      - dev_media_data:/usr/src/app/media_files
+    env_file:
+      - ./backend/.env
+    environment:
+      DEBUG: "True"
+      POSTGRES_HOST: database
+      POSTGRES_PORT: "5432"
+      REDIS_HOST: redis
+      AUTH_COOKIE_DOMAIN: ""
+      AUTH_COOKIE_SECURE: "False"
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/v1/live/', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  celery:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    entrypoint: []
+    command: celery -A config.celery worker --loglevel=info -Q default,sending,mailbox,maintenance
+    volumes:
+      - ./backend:/usr/src/app
+      - dev_media_data:/usr/src/app/media_files
+    env_file:
+      - ./backend/.env
+    environment:
+      DEBUG: "True"
+      POSTGRES_HOST: database
+      POSTGRES_PORT: "5432"
+      REDIS_HOST: redis
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery-beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    entrypoint: []
+    command: celery -A config.celery beat --loglevel=info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    volumes:
+      - ./backend:/usr/src/app
+    env_file:
+      - ./backend/.env
+    environment:
+      DEBUG: "True"
+      POSTGRES_HOST: database
+      POSTGRES_PORT: "5432"
+      REDIS_HOST: redis
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8001/api/v1
+        NEXT_PUBLIC_WS_URL: ws://localhost:8001
+        NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
+    ports:
+      - "3001:3001"
+    environment:
+      NODE_ENV: development
+      PORT: "3001"
+      HOSTNAME: "0.0.0.0"
+    depends_on:
+      - backend
+
+volumes:
+  dev_postgres_data:
+  dev_static_data:
+  dev_media_data:
