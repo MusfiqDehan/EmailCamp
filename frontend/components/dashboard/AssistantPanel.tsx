@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import type { AxiosError } from 'axios';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
   AlertCircle,
@@ -13,7 +12,8 @@ import {
   Send,
   X,
 } from 'lucide-react';
-import api from '@/config/axios';
+import { executeContactAgentPrompt } from '@/features/assistant/api';
+import { getApiErrorMessage } from '@/types/api';
 import { toast } from 'sonner';
 import { cn } from '@/config/utils';
 import { AGENT_STATE_META, type AgentSessionState } from '@/config/state-machines';
@@ -111,8 +111,8 @@ export function AssistantPanel() {
     setStatusMessage('');
 
     try {
-      const response = await api.post('/campaigns/ai/agent/contacts/', { prompt: activePrompt });
-      const msg = response.data.message || 'Action completed.';
+      const data = await executeContactAgentPrompt<{ message?: string }>(activePrompt);
+      const msg = data?.message || 'Action completed.';
       toast.success(msg);
       setPrompt('');
       setAgentState('success');
@@ -121,16 +121,16 @@ export function AssistantPanel() {
         { id: `${Date.now()}`, prompt: activePrompt, status: 'success', reply: msg },
         ...prev,
       ]);
-      window.dispatchEvent(new CustomEvent('agent-action-completed', { detail: response.data }));
+      window.dispatchEvent(new CustomEvent('agent-action-completed', { detail: data }));
       resetTimerRef.current = setTimeout(() => {
         setAgentState('idle');
         setStatusMessage('');
       }, 3000);
     } catch (error: unknown) {
-      const axiosError = error as AxiosError<{ error?: string }>;
-      const errMsg =
-        axiosError.response?.data?.error ||
-        'The assistant could not complete that request. Check your wording and try again.';
+      const errMsg = getApiErrorMessage(
+        error,
+        'The assistant could not complete that request. Check your wording and try again.'
+      );
       toast.error(errMsg);
       setAgentState('error');
       setStatusMessage(errMsg);
