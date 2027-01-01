@@ -34,7 +34,11 @@ export interface EmailTemplate {
  * Get category display information by category value
  */
 export function getCategoryInfo(category: string) {
-  return TEMPLATE_CATEGORIES.find(c => c.value === category) || TEMPLATE_CATEGORIES[TEMPLATE_CATEGORIES.length - 1];
+  const normalized = (category || 'OTHER').toUpperCase();
+  return (
+    TEMPLATE_CATEGORIES.find((c) => c.value === normalized) ||
+    TEMPLATE_CATEGORIES[TEMPLATE_CATEGORIES.length - 1]
+  );
 }
 
 /**
@@ -98,7 +102,7 @@ export function canDeleteTemplate(template: EmailTemplate, isAdmin: boolean, isP
 export function canDuplicateTemplate(template: EmailTemplate): boolean {
   // Can duplicate approved global templates
   if (template.is_global) {
-    return template.approval_status === 'approved';
+    return (template.approval_status || '').toUpperCase() === 'APPROVED';
   }
   
   // Can duplicate published org templates

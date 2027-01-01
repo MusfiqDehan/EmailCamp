@@ -3,7 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import api from '@/config/axios';
+import { EmailHtmlFrame } from '@/components/email/EmailHtmlFrame';
+import {
+  adoptGlobalTemplate,
+  deleteTemplate,
+  duplicateTemplate,
+  fetchTemplates as fetchTemplatesApi,
+} from '@/features/templates/api';
+import { getApiErrorMessage } from '@/types/api';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -84,8 +91,8 @@ export default function TemplatesPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.get('/campaigns/templates/');
-      setTemplates(response.data.data || []);
+      const data = await fetchTemplatesApi<Template>();
+      setTemplates(data);
     } catch (err) {
       console.error(err);
       setError('Could not load your templates. Check your connection and try again.');
@@ -132,13 +139,12 @@ export default function TemplatesPage() {
 
     setIsDeleting(true);
     try {
-      await api.delete(`/campaigns/templates/${templateToDelete.id}/`);
+      await deleteTemplate(templateToDelete.id);
       toast.success('Template deleted');
       fetchTemplates();
     } catch (err: unknown) {
       console.error(err);
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      toast.error(detail || 'Failed to delete template');
+      toast.error(getApiErrorMessage(err, 'Failed to delete template'));
     } finally {
       setIsDeleting(false);
       setDeleteDialogOpen(false);
@@ -160,17 +166,16 @@ export default function TemplatesPage() {
       // For global templates, use the /use/ endpoint to create an org copy
       // For org templates, use the regular duplicate endpoint
       if (templateToDuplicate.is_global) {
-        await api.post(`/campaigns/templates/${templateToDuplicate.id}/use/`);
+        await adoptGlobalTemplate(templateToDuplicate.id);
         toast.success('Template added to your organization');
       } else {
-        await api.post(`/campaigns/templates/${templateToDuplicate.id}/duplicate/`);
+        await duplicateTemplate(templateToDuplicate.id);
         toast.success('Template duplicated successfully');
       }
       fetchTemplates();
     } catch (err: unknown) {
       console.error(err);
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      toast.error(detail || 'Failed to duplicate template');
+      toast.error(getApiErrorMessage(err, 'Failed to duplicate template'));
     } finally {
       setIsDuplicating(false);
       setDuplicateDialogOpen(false);
@@ -470,9 +475,11 @@ export default function TemplatesPage() {
               {selectedTemplate.email_body && (
                 <div>
                   <p className="text-sm font-semibold text-muted-foreground">Email content preview</p>
-                  <div
-                    className="mt-2 max-h-[300px] overflow-auto rounded-lg border border-border bg-muted/30 p-4 prose prose-sm max-w-none break-words dark:prose-invert"
-                    dangerouslySetInnerHTML={{ __html: selectedTemplate.email_body }}
+                  <EmailHtmlFrame
+                    html={selectedTemplate.email_body}
+                    title={selectedTemplate.template_name || 'Template preview'}
+                    className="mt-2 h-[300px]"
+                    minHeight={260}
                   />
                 </div>
               )}
