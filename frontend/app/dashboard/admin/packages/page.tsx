@@ -36,7 +36,7 @@ import {
   deletePackage,
   fetchPackages,
   updatePackage,
-} from '@/services/admin';
+} from '@/features/admin/api';
 import { getApiErrorMessage } from '@/config/api-error';
 
 const NUMBER_FIELDS: Array<{ key: keyof PackageInput; label: string }> = [

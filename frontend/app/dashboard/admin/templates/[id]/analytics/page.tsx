@@ -14,7 +14,7 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react';
-import api from '@/config/axios';
+import { fetchAdminTemplateAnalytics } from '@/features/admin/api';
 import { getApiErrorMessage } from '@/config/api-error';
 import {
   formatDate,
@@ -96,10 +96,8 @@ export default function TemplateAnalyticsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.get(
-        `/campaigns/admin/templates/${templateId}/analytics/`
-      );
-      setData(response.data.data);
+      const analyticsData = await fetchAdminTemplateAnalytics<AnalyticsData>(templateId);
+      setData(analyticsData);
     } catch (err) {
       console.error(err);
       setError(

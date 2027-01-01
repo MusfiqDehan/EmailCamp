@@ -26,8 +26,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { SendingDomain } from '@/services/domains';
-import { fetchAllDomains, reactivateDomain, suspendDomain } from '@/services/admin';
+import type { SendingDomain } from '@/features/domains/api';
+import { fetchAllDomains, reactivateDomain, suspendDomain } from '@/features/admin/api';
 import { getApiErrorMessage } from '@/config/api-error';
 
 const STATUS_OPTIONS = [

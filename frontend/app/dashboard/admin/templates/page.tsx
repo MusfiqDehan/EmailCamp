@@ -19,7 +19,11 @@ import {
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import api from '@/config/axios';
+import {
+  deleteAdminTemplate,
+  fetchAdminTemplates,
+  updateAdminTemplate,
+} from '@/features/admin/api';
 import { getApiErrorMessage } from '@/config/api-error';
 import { TEMPLATE_CATEGORIES } from '@/config/constants';
 import {
@@ -41,14 +45,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -56,42 +52,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { PageHeader } from '@/components/ui/page-header';
 import { LoadingState } from '@/components/ui/loading-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { EmptyState } from '@/components/ui/empty-state';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-
-interface Template {
-  id: string;
-  template_name: string;
-  email_subject: string;
-  category: string;
-  is_global: boolean;
-  is_published: boolean;
-  approval_status: string;
-  version: number;
-  usage_count: number;
-  created_at: string;
-  updated_at: string;
-  email_body?: string;
-  text_body?: string;
-  preview_text?: string;
-  description?: string;
-  organization?: {
-    id: string;
-    name: string;
-  };
-}
+import {
+  AdminTemplatePreviewDialog,
+  type AdminTemplateItem as Template,
+} from '@/features/admin/components/AdminTemplatePreviewDialog';
+import { AdminOrgTemplatesTable } from '@/features/admin/components/AdminOrgTemplatesTable';
 
 const normalizeToLower = (value?: string | null) =>
   typeof value === 'string' ? value.toLowerCase() : '';
@@ -147,10 +118,7 @@ export default function AdminTemplatesPage() {
       if (selectedCategory !== 'all') {
         params.category = selectedCategory;
       }
-      const response = await api.get('/campaigns/admin/templates/', { params });
-      const rawTemplates: unknown[] = Array.isArray(response?.data?.data)
-        ? response.data.data
-        : [];
+      const rawTemplates = await fetchAdminTemplates<Record<string, unknown>>(params);
 
       const sanitizedTemplates: Template[] = rawTemplates
         .filter(
@@ -235,7 +203,7 @@ export default function AdminTemplatesPage() {
 
     setIsDeleting(true);
     try {
-      await api.delete(`/campaigns/admin/templates/${templateToDelete.id}/`);
+      await deleteAdminTemplate(templateToDelete.id);
       toast.success('Template deleted');
       setTemplateToDelete(null);
       fetchTemplates();
@@ -257,7 +225,7 @@ export default function AdminTemplatesPage() {
   ) => {
     setIsUpdatingStatus(template.id);
     try {
-      await api.patch(`/campaigns/admin/templates/${template.id}/`, {
+      await updateAdminTemplate(template.id, {
         approval_status: newStatus,
       });
       toast.success(
@@ -588,280 +556,28 @@ export default function AdminTemplatesPage() {
           </TabsContent>
 
           <TabsContent value="organizations" className="space-y-4">
-            {orgTemplates.length === 0 ? (
-              <EmptyState
-                icon={Users}
-                title="No organization templates"
-                description="Templates created by individual organizations will appear here."
-              />
-            ) : (
-              <div className="overflow-x-auto rounded-lg border border-border bg-card">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Template</TableHead>
-                      <TableHead>Organization</TableHead>
-                      <TableHead>Category</TableHead>
-                      <TableHead>Uses</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {orgTemplates.map((template) => {
-                      const categoryInfo = getCategoryInfo(
-                        template.category.toLowerCase()
-                      );
-                      return (
-                        <TableRow key={template.id}>
-                          <TableCell className="min-w-[220px]">
-                            <div className="font-semibold text-foreground break-words">
-                              {template.template_name}
-                            </div>
-                            <div className="text-sm text-muted-foreground break-words">
-                              {template.email_subject}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-sm text-foreground break-words">
-                            {template.organization?.name || '—'}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="secondary">
-                              {categoryInfo.label}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="tabular-nums">
-                            {template.usage_count.toLocaleString()}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleViewTemplate(template)}
-                              >
-                                <Eye className="h-4 w-4" aria-hidden="true" />
-                                <span>View</span>
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleEditTemplate(template)}
-                              >
-                                <Edit className="h-4 w-4" aria-hidden="true" />
-                                <span>Edit</span>
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => handleDeleteClick(template)}
-                              >
-                                <Trash2
-                                  className="h-4 w-4"
-                                  aria-hidden="true"
-                                />
-                                <span>Delete</span>
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
+            <AdminOrgTemplatesTable
+              templates={orgTemplates}
+              onView={handleViewTemplate}
+              onEdit={handleEditTemplate}
+              onDelete={handleDeleteClick}
+            />
           </TabsContent>
         </Tabs>
       )}
 
-      {/* View Template Dialog */}
-      <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
-        <DialogContent className="max-w-3xl">
-          <DialogHeader>
-            <DialogTitle className="text-xl break-words">
-              {selectedTemplate?.template_name}
-            </DialogTitle>
-            <DialogDescription className="break-words">
-              {selectedTemplate?.email_subject}
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectedTemplate && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    Category
-                  </p>
-                  <p className="mt-1 text-base text-foreground">
-                    {
-                      getCategoryInfo(selectedTemplate.category.toLowerCase())
-                        .label
-                    }
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    Status
-                  </p>
-                  <div className="mt-1">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-auto p-0 hover:bg-transparent"
-                          disabled={isUpdatingStatus === selectedTemplate.id}
-                          aria-label={`Change approval status for ${selectedTemplate.template_name}`}
-                          title="Change approval status"
-                        >
-                          <StatusBadge
-                            domain="template_approval"
-                            status={selectedTemplate.approval_status}
-                            labelOverride={
-                              isUpdatingStatus === selectedTemplate.id
-                                ? 'Updating…'
-                                : undefined
-                            }
-                          />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start">
-                        <DropdownMenuLabel>Change status</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        {APPROVAL_STATUS_OPTIONS.map((option) => {
-                          const Icon = option.icon;
-                          const isActive =
-                            selectedTemplate.approval_status === option.value;
-                          return (
-                            <DropdownMenuItem
-                              key={option.value}
-                              onClick={() => {
-                                handleUpdateApprovalStatus(
-                                  selectedTemplate,
-                                  option.value
-                                );
-                                setSelectedTemplate({
-                                  ...selectedTemplate,
-                                  approval_status: option.value,
-                                });
-                              }}
-                              disabled={isActive}
-                              className={isActive ? 'bg-muted' : ''}
-                            >
-                              <Icon
-                                className={`mr-2 h-4 w-4 ${option.color}`}
-                                aria-hidden="true"
-                              />
-                              <span>{option.label}</span>
-                              {isActive && (
-                                <span className="ml-auto text-sm text-muted-foreground">
-                                  (current)
-                                </span>
-                              )}
-                            </DropdownMenuItem>
-                          );
-                        })}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    Version
-                  </p>
-                  <p className="mt-1 text-base tabular-nums text-foreground">
-                    {formatVersion(selectedTemplate.version)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    Usage count
-                  </p>
-                  <p className="mt-1 text-base tabular-nums text-foreground">
-                    {selectedTemplate.usage_count.toLocaleString()}{' '}
-                    {selectedTemplate.usage_count === 1 ? 'time' : 'times'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    Scope
-                  </p>
-                  <div className="mt-1">
-                    <Badge
-                      variant={
-                        selectedTemplate.is_global ? 'default' : 'secondary'
-                      }
-                    >
-                      {selectedTemplate.is_global ? 'Shared' : 'Organization'}
-                    </Badge>
-                  </div>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    Last updated
-                  </p>
-                  <p className="mt-1 text-base text-foreground">
-                    {formatDate(selectedTemplate.updated_at)}
-                  </p>
-                </div>
-              </div>
-
-              {selectedTemplate.preview_text && (
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    Preview text
-                  </p>
-                  <p className="mt-1 text-base text-foreground break-words">
-                    {selectedTemplate.preview_text}
-                  </p>
-                </div>
-              )}
-
-              {selectedTemplate.description && (
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    Description
-                  </p>
-                  <p className="mt-1 text-base text-foreground break-words">
-                    {selectedTemplate.description}
-                  </p>
-                </div>
-              )}
-
-              {selectedTemplate.email_body && (
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    Email content preview
-                  </p>
-                  <div
-                    className="mt-2 max-h-[300px] overflow-auto rounded-lg border border-border bg-muted/30 p-4 prose prose-sm max-w-none dark:prose-invert"
-                    dangerouslySetInnerHTML={{
-                      __html: selectedTemplate.email_body,
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setViewDialogOpen(false)}>
-              Close
-            </Button>
-            <Button
-              onClick={() => {
-                setViewDialogOpen(false);
-                if (selectedTemplate) handleEditTemplate(selectedTemplate);
-              }}
-            >
-              <Edit className="h-4 w-4" aria-hidden="true" />
-              <span>Edit template</span>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <AdminTemplatePreviewDialog
+        open={viewDialogOpen}
+        onOpenChange={setViewDialogOpen}
+        template={selectedTemplate}
+        approvalOptions={APPROVAL_STATUS_OPTIONS}
+        isUpdatingStatus={isUpdatingStatus}
+        onUpdateStatus={(tpl, newStatus) => {
+          handleUpdateApprovalStatus(tpl, newStatus);
+          setSelectedTemplate({ ...tpl, approval_status: newStatus });
+        }}
+        onEdit={handleEditTemplate}
+      />
 
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { EmailHtmlFrame } from '@/components/email/EmailHtmlFrame';
 import {
   CheckCircle2,
   CheckSquare,
@@ -15,7 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import api from '@/config/axios';
+import { fetchPendingApprovals, updateAdminTemplate } from '@/features/admin/api';
 import { getApiErrorMessage } from '@/config/api-error';
 import { formatDate, formatVersion, getCategoryInfo } from '@/config/template-utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -73,8 +74,8 @@ export default function PendingApprovalsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.get('/campaigns/admin/approvals/pending/');
-      setTemplates(response.data.data || []);
+      const data = await fetchPendingApprovals<Template>();
+      setTemplates(data);
     } catch (err) {
       console.error(err);
       setError(
@@ -98,7 +99,7 @@ export default function PendingApprovalsPage() {
   ) => {
     setIsUpdatingStatus(template.id);
     try {
-      await api.patch(`/campaigns/admin/templates/${template.id}/`, {
+      await updateAdminTemplate(template.id, {
         approval_status: newStatus,
       });
 
@@ -461,11 +462,11 @@ export default function PendingApprovalsPage() {
                   <p className="text-sm font-semibold text-muted-foreground">
                     Email content preview
                   </p>
-                  <div
-                    className="mt-2 max-h-[300px] overflow-auto rounded-lg border border-border bg-muted/30 p-4 prose prose-sm max-w-none dark:prose-invert"
-                    dangerouslySetInnerHTML={{
-                      __html: selectedTemplate.email_body,
-                    }}
+                  <EmailHtmlFrame
+                    html={selectedTemplate.email_body}
+                    title={selectedTemplate.template_name || 'Template preview'}
+                    className="mt-2 h-[300px]"
+                    minHeight={260}
                   />
                 </div>
               )}

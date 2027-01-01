@@ -11,7 +11,7 @@ import {
   Package,
   Users,
 } from 'lucide-react';
-import api from '@/config/axios';
+import { fetchAdminTemplateSummary } from '@/features/admin/api';
 import { getApiErrorMessage } from '@/config/api-error';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
@@ -72,12 +72,12 @@ export default function AdminDashboardPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.get('/campaigns/admin/templates/analytics/summary/');
+      const summary = await fetchAdminTemplateSummary<DashboardStats>();
       setStats({
-        total_organizations: response.data?.data?.total_organizations ?? 0,
-        total_global_templates: response.data?.data?.total_global_templates ?? 0,
-        total_template_usage: response.data?.data?.total_template_usage ?? 0,
-        pending_approvals: response.data?.data?.pending_approvals ?? 0,
+        total_organizations: summary?.total_organizations ?? 0,
+        total_global_templates: summary?.total_global_templates ?? 0,
+        total_template_usage: summary?.total_template_usage ?? 0,
+        pending_approvals: summary?.pending_approvals ?? 0,
       });
     } catch (err) {
       console.error(err);

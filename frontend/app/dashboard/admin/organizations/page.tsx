@@ -12,7 +12,11 @@ import {
   Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import api from '@/config/axios';
+import {
+  activateOrganization,
+  deactivateOrganization,
+  fetchAdminOrganizations,
+} from '@/features/admin/api';
 import { getApiErrorMessage } from '@/config/api-error';
 import { formatDate } from '@/config/template-utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -73,8 +77,8 @@ export default function OrganizationsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.get('/campaigns/admin/organizations/');
-      setOrganizations(response.data.data || []);
+      const data = await fetchAdminOrganizations<Organization>();
+      setOrganizations(data);
     } catch (err) {
       console.error(err);
       const message = getApiErrorMessage(
@@ -96,7 +100,7 @@ export default function OrganizationsPage() {
     setIsSubmitting(true);
     setBusyOrgId(org.id);
     try {
-      await api.post(`/campaigns/admin/organizations/${org.id}/activate/`);
+      await activateOrganization(org.id);
       toast.success(`${org.name} has been activated`);
       fetchOrganizations();
     } catch (err) {
@@ -120,9 +124,10 @@ export default function OrganizationsPage() {
     setIsSubmitting(true);
     setBusyOrgId(selectedOrg.id);
     try {
-      await api.post(`/campaigns/admin/organizations/${selectedOrg.id}/deactivate/`, {
-        reason: deactivationReason || 'Deactivated by platform admin',
-      });
+      await deactivateOrganization(
+        selectedOrg.id,
+        deactivationReason || 'Deactivated by platform admin'
+      );
       toast.success(`${selectedOrg.name} has been deactivated`);
       setIsDeactivateDialogOpen(false);
       setSelectedOrg(null);
