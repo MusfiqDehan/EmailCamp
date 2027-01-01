@@ -24,18 +24,18 @@ export interface StatusBadgeProps {
   className?: string;
 }
 
-function getStatusIcon(variant: BadgeVariant) {
+function StatusIcon({ variant }: { variant: BadgeVariant }) {
   switch (variant) {
     case 'success':
-      return CheckCircle2;
+      return <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />;
     case 'info':
-      return Loader2;
+      return <Loader2 className="h-4 w-4 shrink-0" aria-hidden="true" />;
     case 'warning':
-      return Clock;
+      return <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />;
     case 'destructive':
-      return AlertCircle;
+      return <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />;
     default:
-      return Circle;
+      return <Circle className="h-4 w-4 shrink-0" aria-hidden="true" />;
   }
 }
 
@@ -49,7 +49,6 @@ export function StatusBadge({
   void _showPulse;
   const def = getStateDefinition(domain, status);
   const label = labelOverride ?? def.label;
-  const Icon = getStatusIcon(def.variant);
 
   return (
     <Badge
@@ -59,7 +58,7 @@ export function StatusBadge({
       data-state-key={def.key}
       className={cn('gap-1.5 font-semibold', className)}
     >
-      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <StatusIcon variant={def.variant} />
       <span>{label}</span>
     </Badge>
   );
