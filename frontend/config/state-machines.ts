@@ -1,7 +1,7 @@
 /**
  * Unified Declarative State Machines for EmailCamp Frontend (UX + DX + AX).
  *
- * Mirrors backend `apps/campaigns/state_machines.py` as the single source of truth
+ * Mirrors backend `apps/core/state_machines.py` as the single source of truth
  * for state labels, descriptions, semantic Badge variants, allowed transitions,
  * interactive workflow states (campaign wizard, AI agent, realtime WebSocket),
  * and backward-compatible legacy status normalization.
