@@ -1,9 +1,12 @@
 'use client';
 
-import { Campaign } from '@/services/campaigns';
+import { Campaign } from '@/types/campaign';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import api from '@/config/axios';
+import {
+  deleteCampaign,
+  fetchCampaigns as fetchCampaignsApi,
+} from '@/features/campaigns/api';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { PageHeader } from '@/components/ui/page-header';
@@ -46,8 +49,7 @@ export default function CampaignsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.get('/campaigns/');
-      const data = Array.isArray(response.data) ? response.data : response.data.data || [];
+      const data = await fetchCampaignsApi<Campaign>();
       setInitialCampaigns(data);
     } catch (err) {
       console.error(err);
@@ -66,7 +68,7 @@ export default function CampaignsPage() {
     if (!campaignToDelete) return;
     setIsDeleting(true);
     try {
-      await api.delete(`/campaigns/${campaignToDelete.id}/`);
+      await deleteCampaign(campaignToDelete.id);
       toast.success(`Campaign "${campaignToDelete.name}" deleted`);
       setCampaigns((prev) => prev.filter((c) => c.id !== campaignToDelete.id));
       setInitialCampaigns((prev) => prev.filter((c) => c.id !== campaignToDelete.id));

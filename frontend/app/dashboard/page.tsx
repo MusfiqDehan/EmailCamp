@@ -10,7 +10,7 @@ import {
   Send,
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
-import api from '@/config/axios';
+import { fetchOrgDashboardStats } from '@/features/campaigns/api';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status-badge';
@@ -50,8 +50,8 @@ export default function DashboardPage() {
   const fetchStats = useCallback(async () => {
     setError(null);
     try {
-      const response = await api.get('/campaigns/org/stats/');
-      setStats(response.data);
+      const data = await fetchOrgDashboardStats<DashboardStats>();
+      setStats(data);
     } catch (err) {
       console.error('Failed to fetch dashboard stats', err);
       setError('We could not reach the server to load your campaign summary. Check your connection and try again.');
