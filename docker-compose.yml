@@ -1,19 +1,16 @@
 # ==========================================================================
-# Email Campaign Management Platform - Unified Production Docker Compose
+# Email Campaign Management Platform — Production Docker Compose (Traefik)
 # ==========================================================================
 # Usage:
 #   docker compose up -d --build
-#   docker compose logs -f
-#   docker compose down
 #
-# Prerequisites:
-#   - Place .env file in the same directory as this file
-#   - Place Cloudflare Origin Certificate at nginx/certs/origin.pem
-#   - Place Cloudflare Origin Key at nginx/certs/origin.key
+# Network isolation:
+#   - ONLY backend, media, and frontend join external `traefik_proxy`.
+#   - database, redis, celery, and celery-beat stay strictly on internal `ecmp_network`.
 # ==========================================================================
 
 services:
-  # ─── PostgreSQL Database ───────────────────────────────────────────────
+  # ─── PostgreSQL Database (internal only) ───────────────────────────────
   database:
     image: postgres:17.5-alpine
     container_name: db-ecmp
@@ -26,7 +23,6 @@ services:
       - postgres_data_volume:/var/lib/postgresql/data
     networks:
       - ecmp_network
-      - traefik_proxy
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -39,7 +35,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # ─── Redis ─────────────────────────────────────────────────────────────
+  # ─── Redis (internal only) ─────────────────────────────────────────────
   redis:
     image: redis:7-alpine
     container_name: redis-ecmp
@@ -48,7 +44,6 @@ services:
       - redis_data_volume:/data
     networks:
       - ecmp_network
-      - traefik_proxy
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
@@ -62,21 +57,22 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # ─── Django Backend (Daphne ASGI) ──────────────────────────────────────
+  # ─── Django Backend (Multi-Worker Gunicorn + Uvicorn ASGI) ────────────
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     image: ecmp/backend:latest
     container_name: backend-ecmp
-    command: daphne -p 8001 -b 0.0.0.0 config.asgi:application
+    command: gunicorn config.asgi:application -k uvicorn_worker.UvicornWorker --bind 0.0.0.0:8001 --workers 4 --timeout 60 --graceful-timeout 30
     expose:
       - "8001"
     volumes:
       - static_data_volume:/usr/src/app/static
       - media_data_volume:/usr/src/app/media_files
     env_file:
-      - .env
+      - path: .env
+        required: false
     depends_on:
       database:
         condition: service_healthy
@@ -106,7 +102,38 @@ services:
       - "traefik.http.routers.ecmp-backend.priority=200"
       - "traefik.http.services.ecmp-backend.loadbalancer.server.port=8001"
 
-  # ─── Celery Worker ─────────────────────────────────────────────────────
+  # ─── Hardened Read-Only Media Sidecar (/media/*) ───────────────────────
+  media:
+    image: nginx:1.27-alpine
+    container_name: media-ecmp
+    expose:
+      - "80"
+    volumes:
+      - media_data_volume:/usr/share/nginx/media:ro
+      - ./nginx/media.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - traefik_proxy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik_proxy"
+      - "traefik.http.routers.ecmp-media.rule=Host(`emailcampaign-api.musfiqdehan.com`) && PathPrefix(`/media/`)"
+      - "traefik.http.routers.ecmp-media.entrypoints=websecure"
+      - "traefik.http.routers.ecmp-media.tls=true"
+      - "traefik.http.routers.ecmp-media.priority=250"
+      - "traefik.http.services.ecmp-media.loadbalancer.server.port=80"
+
+  # ─── Celery Worker (internal only) ─────────────────────────────────────
   celery:
     build:
       context: ./backend
@@ -114,11 +141,12 @@ services:
     image: ecmp/backend:latest
     container_name: celery-ecmp
     entrypoint: []
-    command: celery -A config.celery worker --loglevel=info --concurrency=4
+    command: celery -A config.celery worker --loglevel=info --concurrency=4 -Q default,sending,mailbox,maintenance
     volumes:
       - media_data_volume:/usr/src/app/media_files
     env_file:
-      - .env
+      - path: .env
+        required: false
     depends_on:
       backend:
         condition: service_healthy
@@ -126,7 +154,6 @@ services:
         condition: service_healthy
     networks:
       - ecmp_network
-      - traefik_proxy
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -134,7 +161,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # ─── Celery Beat Scheduler ─────────────────────────────────────────────
+  # ─── Celery Beat Scheduler (internal only) ─────────────────────────────
   celery-beat:
     build:
       context: ./backend
@@ -144,7 +171,8 @@ services:
     entrypoint: []
     command: celery -A config.celery beat --loglevel=info --scheduler django_celery_beat.schedulers:DatabaseScheduler
     env_file:
-      - .env
+      - path: .env
+        required: false
     depends_on:
       backend:
         condition: service_healthy
@@ -152,7 +180,6 @@ services:
         condition: service_healthy
     networks:
       - ecmp_network
-      - traefik_proxy
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -195,14 +222,12 @@ services:
       - "traefik.http.routers.ecmp-frontend.priority=200"
       - "traefik.http.services.ecmp-frontend.loadbalancer.server.port=3001"
 
-# ─── Volumes ───────────────────────────────────────────────────────────────
 volumes:
   postgres_data_volume:
   static_data_volume:
   media_data_volume:
   redis_data_volume:
 
-# ─── Network ──────────────────────────────────────────────────────────────
 networks:
   ecmp_network:
     driver: bridge
