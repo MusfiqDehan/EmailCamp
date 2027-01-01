@@ -45,7 +45,7 @@ import {
   fetchDomains,
   registerDomain,
   verifyDomainNow,
-} from '@/services/domains';
+} from '@/features/domains/api';
 import { getApiErrorMessage } from '@/config/api-error';
 
 function DnsRecordsList({ records }: { records: DnsRecord[] }) {

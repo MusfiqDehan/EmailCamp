@@ -36,13 +36,13 @@ import { LoadingState } from '@/components/ui/loading-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { SendingDomain, fetchDomains } from '@/services/domains';
+import { SendingDomain, fetchDomains } from '@/features/domains/api';
 import {
   SenderEmail,
   createSenderEmail,
   deleteSenderEmail,
   fetchSenderEmails,
-} from '@/services/sender-emails';
+} from '@/features/domains/api';
 import { getApiErrorMessage } from '@/config/api-error';
 
 export default function SenderEmailsPage() {
